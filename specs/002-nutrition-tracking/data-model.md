@@ -15,6 +15,6 @@
 - Bữa đánh số 1..n; trùng (user, date, mealNumber) → 409. KHÔNG xóa bữa.
 - Food custom: chỉ chủ sở hữu sửa/xóa; food hệ thống không sửa/xóa được (403).
 - Macro tính: `per100g × portion/100`.
-- TDEE = BMR Mifflin-St Jeor × activity factor; target theo goal: cutting −17%, bulking +12%, endurance giữ nguyên. Thiếu thông số → 422.
+- TDEE = BMR Mifflin-St Jeor × activity factor; target theo `calorie_goal`: maintain = 0, cut_light = −300, cut_fast = −500, bulk_light = +300, bulk_fast = +500 kcal. Thiếu thông số → 422; target tùy chỉnh phải qua calorie safety policy.
 - Retention job 03:30 hằng ngày: meal cũ >14 ngày → gộp thành summary, xóa chi tiết.
 - Body metric: sync weight mới nhất lên `users.weight_kg`.

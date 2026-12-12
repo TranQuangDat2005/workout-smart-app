@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workoutsmart.local/contracts/v1-import-manifest-v1.schema.json",
+  "title": "WorkoutSmart V1 export bundle manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bundleVersion",
+    "exporterVersion",
+    "createdAtUtc",
+    "source",
+    "profiles",
+    "entries",
+    "excludedCounts"
+  ],
+  "properties": {
+    "bundleVersion": { "const": 1 },
+    "exporterVersion": { "type": "string", "minLength": 1, "maxLength": 50 },
+    "createdAtUtc": { "type": "string", "format": "date-time" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["databaseProduct", "flywayVersion", "sourceFingerprint"],
+      "properties": {
+        "databaseProduct": { "const": "PostgreSQL" },
+        "flywayVersion": { "const": 19 },
+        "sourceFingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["legacyUserId", "displayName", "domainCounts"],
+        "properties": {
+          "legacyUserId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "displayName": { "type": ["string", "null"], "maxLength": 100 },
+          "domainCounts": {
+            "type": "object",
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "kind", "sha256", "bytes", "records"],
+        "properties": {
+          "path": { "type": "string", "pattern": "^(data|media)/[A-Za-z0-9._/-]+$", "maxLength": 500 },
+          "kind": { "enum": ["jsonl", "media"] },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "bytes": { "type": "integer", "minimum": 0, "maximum": 1073741824 },
+          "records": { "type": "integer", "minimum": 0, "maximum": 10000000 }
+        }
+      }
+    },
+    "excludedCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["auth", "social", "admin"],
+      "properties": {
+        "auth": { "type": "integer", "minimum": 0 },
+        "social": { "type": "integer", "minimum": 0 },
+        "admin": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

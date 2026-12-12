@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workoutsmart.app/schemas/020/workout-progression-v1.json",
+  "title": "Workout progression proposal v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "proposalType", "targetWorkoutPlanId", "targetVersion", "changes", "rationale", "safetyCodes"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "proposalType": { "const": "PROGRESSION" },
+    "targetWorkoutPlanId": { "type": "integer", "minimum": 1 },
+    "targetVersion": { "type": "integer", "minimum": 0 },
+    "changes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["exerciseId", "metric", "delta"],
+        "properties": {
+          "exerciseId": { "type": "integer", "minimum": 1 },
+          "metric": { "type": "string", "enum": ["REPS", "SETS", "WEIGHT_KG", "DURATION_SECONDS"] },
+          "delta": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 }
+        }
+      }
+    },
+    "rationale": { "type": "string", "minLength": 1, "maxLength": 1200 },
+    "safetyCodes": { "type": "array", "maxItems": 10, "uniqueItems": true, "items": { "type": "string", "enum": ["NONE", "PAIN_REPORTED", "NO_LOAD_INCREASE", "SEEK_PROFESSIONAL_HELP"] } }
+  }
+}

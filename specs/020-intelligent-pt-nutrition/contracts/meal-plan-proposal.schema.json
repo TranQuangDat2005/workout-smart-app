@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workoutsmart.app/schemas/020/meal-plan-proposal-v1.json",
+  "title": "Meal plan proposal v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "proposalType", "targetDate", "timezone", "meals", "rationale", "warnings"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "proposalType": { "const": "MEAL_PLAN" },
+    "targetDate": { "type": "string", "format": "date" },
+    "timezone": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "meals": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mealNumber", "recipeName", "servings", "ingredients"],
+        "properties": {
+          "mealNumber": { "type": "integer", "minimum": 1, "maximum": 20 },
+          "recipeName": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "servings": { "type": "number", "exclusiveMinimum": 0, "maximum": 20 },
+          "ingredients": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["candidateFoodId", "quantity", "unitCode"],
+              "properties": {
+                "candidateFoodId": { "type": "integer", "minimum": 1 },
+                "quantity": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000000 },
+                "unitCode": { "type": "string", "minLength": 1, "maxLength": 16 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "rationale": { "type": "string", "minLength": 1, "maxLength": 1200 },
+    "warnings": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "type": "string", "minLength": 1, "maxLength": 240 }
+    }
+  }
+}

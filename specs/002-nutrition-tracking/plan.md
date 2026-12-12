@@ -4,7 +4,7 @@
 
 ## Summary
 
-Kho thực phẩm (chung + cá nhân), ghi nhận bữa ăn nhiều món với tính calo/macro tự động, so sánh mục tiêu TDEE (Mifflin-St Jeor theo goal cutting/bulking), chỉ số cơ thể đồng bộ cân nặng, retention job gộp dữ liệu cũ >14 ngày. Package `com.workoutsmart.nutrition`, migration V6 (đã tạo ở core-foundation).
+Kho thực phẩm (chung + cá nhân), ghi nhận bữa ăn nhiều món với tính calo/macro tự động, so sánh mục tiêu TDEE (Mifflin-St Jeor với `calorie_goal` canonical: maintain/±300/±500 kcal), chỉ số cơ thể đồng bộ cân nặng, retention job gộp dữ liệu cũ >14 ngày. Package `com.workoutsmart.nutrition`, migration V6 (đã tạo ở core-foundation).
 
 ## Constitution Check
 

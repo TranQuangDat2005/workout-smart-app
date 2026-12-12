@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workoutsmart.local/contracts/assistant-tool-v1.schema.json",
+  "title": "WorkoutSmart Assistant Tool Proposal v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "contractVersion", "adjustmentKcal", "reason"],
+      "properties": {
+        "kind": { "const": "calorie_adjustment" },
+        "contractVersion": { "const": 1 },
+        "adjustmentKcal": { "type": "integer", "minimum": -1000, "maximum": 1000 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+      }
+    }
+  ]
+}

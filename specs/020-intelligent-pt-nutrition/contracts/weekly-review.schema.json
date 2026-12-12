@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workoutsmart.app/schemas/020/weekly-review-v1.json",
+  "title": "Weekly review narrative v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "proposalType", "summary", "observations", "inferences", "missingData", "candidateAction", "safetyCodes"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "proposalType": { "const": "WEEKLY_REVIEW" },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 1200 },
+    "observations": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["metricKey", "statement"],
+        "properties": {
+          "metricKey": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "statement": { "type": "string", "minLength": 1, "maxLength": 300 }
+        }
+      }
+    },
+    "inferences": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["statement", "confidence", "evidenceKeys"],
+        "properties": {
+          "statement": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "evidenceKeys": { "type": "array", "minItems": 1, "maxItems": 20, "uniqueItems": true, "items": { "type": "string", "maxLength": 64 } }
+        }
+      }
+    },
+    "missingData": { "type": "array", "maxItems": 30, "uniqueItems": true, "items": { "type": "string", "maxLength": 64 } },
+    "candidateAction": { "type": ["string", "null"], "enum": ["WORKOUT_SUBSTITUTION", "PROGRESSION", "DELOAD", "MEAL_ADJUSTMENT", null] },
+    "safetyCodes": { "type": "array", "maxItems": 10, "uniqueItems": true, "items": { "type": "string", "enum": ["NONE", "PAIN_REPORTED", "NO_LOAD_INCREASE", "CALORIE_ADVICE_RESTRICTED", "SEEK_PROFESSIONAL_HELP"] } }
+  }
+}

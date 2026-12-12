@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workoutsmart.app/schemas/020/workout-deload-v1.json",
+  "title": "Workout deload proposal v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "proposalType", "targetWorkoutPlanId", "targetVersion", "durationDays", "volumeReductionPercent", "intensityReductionPercent", "rationale", "safetyCodes"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "proposalType": { "const": "DELOAD" },
+    "targetWorkoutPlanId": { "type": "integer", "minimum": 1 },
+    "targetVersion": { "type": "integer", "minimum": 0 },
+    "durationDays": { "type": "integer", "minimum": 1, "maximum": 14 },
+    "volumeReductionPercent": { "type": "number", "minimum": 0, "maximum": 80 },
+    "intensityReductionPercent": { "type": "number", "minimum": 0, "maximum": 80 },
+    "rationale": { "type": "string", "minLength": 1, "maxLength": 1200 },
+    "safetyCodes": { "type": "array", "maxItems": 10, "uniqueItems": true, "items": { "type": "string", "enum": ["NONE", "PAIN_REPORTED", "NO_LOAD_INCREASE", "SEEK_PROFESSIONAL_HELP"] } }
+  }
+}

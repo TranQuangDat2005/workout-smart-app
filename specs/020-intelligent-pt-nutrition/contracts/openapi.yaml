@@ -1,0 +1,1158 @@
+openapi: 3.1.0
+info:
+  title: WorkoutSmart Intelligent PT, Pantry & Meal Planning API
+  version: 0.5.0
+  description: >-
+    Contract for feature 020. All operations require a valid JWT and enforce ownership.
+    Provider failure never blocks deterministic Today, workout, meal logging or pantry flows.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Today
+  - name: Pantry
+  - name: Meal Planning
+  - name: AI Provider
+  - name: Planning
+  - name: Proposals
+
+paths:
+  /today:
+    get:
+      tags: [Today]
+      operationId: getToday
+      parameters:
+        - $ref: '#/components/parameters/Timezone'
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Deterministic Today summary, optionally enriched by a validated provider result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TodayResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /nutrition/units:
+    get:
+      tags: [Pantry]
+      operationId: listNutritionUnits
+      responses:
+        '200':
+          description: Supported units and conversion requirements.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/NutritionUnit' }
+
+  /users/me/safety-profile:
+    get:
+      tags: [Meal Planning]
+      operationId: getSafetyProfile
+      responses:
+        '200':
+          description: Self-declared safety inputs; UNKNOWN is distinct from NONE_DECLARED.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SafetyProfile' }
+    put:
+      tags: [Meal Planning]
+      operationId: updateSafetyProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSafetyProfileRequest' }
+      responses:
+        '200':
+          description: Updated self-declared safety profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SafetyProfile' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /users/me/dietary-constraints:
+    get:
+      tags: [Meal Planning]
+      operationId: listDietaryConstraints
+      responses:
+        '200':
+          description: Active owner-scoped allergy, pattern and excluded-food constraints.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DietaryConstraint' }
+    post:
+      tags: [Meal Planning]
+      operationId: createDietaryConstraint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveDietaryConstraintRequest' }
+      responses:
+        '201':
+          description: Constraint created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DietaryConstraint' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /users/me/dietary-constraints/{constraintId}:
+    parameters:
+      - name: constraintId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [Meal Planning]
+      operationId: updateDietaryConstraint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateDietaryConstraintRequest' }
+      responses:
+        '200':
+          description: Constraint updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DietaryConstraint' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Meal Planning]
+      operationId: deleteDietaryConstraint
+      responses:
+        '204': { description: Constraint deactivated. }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pantry-items:
+    get:
+      tags: [Pantry]
+      operationId: listPantryItems
+      parameters:
+        - name: expiringBefore
+          in: query
+          schema: { type: string, format: date }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Owner-scoped pantry page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PantryPage' }
+    post:
+      tags: [Pantry]
+      operationId: createPantryItem
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePantryItemRequest' }
+      responses:
+        '201':
+          description: Pantry item created; replay returns the same body without another movement.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PantryItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /pantry-items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/PantryItemId'
+    get:
+      tags: [Pantry]
+      operationId: getPantryItem
+      responses:
+        '200':
+          description: Owner-scoped pantry item.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PantryItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Pantry]
+      operationId: updatePantryItem
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdatePantryItemRequest' }
+      responses:
+        '200':
+          description: Updated pantry item.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PantryItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Pantry]
+      operationId: discardPantryItem
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: version
+          in: query
+          required: true
+          schema: { type: integer, format: int64, minimum: 0 }
+      responses:
+        '204': { description: Item discarded and immutable movement recorded. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /pantry-items/{itemId}/movements:
+    get:
+      tags: [Pantry]
+      operationId: listPantryMovements
+      parameters:
+        - $ref: '#/components/parameters/PantryItemId'
+      responses:
+        '200':
+          description: Immutable owner-scoped movement history.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PantryMovement' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pantry-items/{itemId}/consume:
+    post:
+      tags: [Pantry]
+      operationId: consumePantryItem
+      parameters:
+        - $ref: '#/components/parameters/PantryItemId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConsumePantryItemRequest' }
+      responses:
+        '200':
+          description: Quantity consumed once.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PantryItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /meal-plans/generate:
+    post:
+      tags: [Meal Planning]
+      operationId: generateMealPlan
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GenerateMealPlanRequest' }
+      responses:
+        '202':
+          description: Planning request accepted; deterministic result may already be complete.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanningRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /meal-plans/{planDate}:
+    get:
+      tags: [Meal Planning]
+      operationId: getMealPlanByDate
+      parameters:
+        - name: planDate
+          in: path
+          required: true
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Timezone'
+      responses:
+        '200':
+          description: Active or draft meal plan and grocery shortage snapshot.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MealPlan' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /meal-plan-items/{itemId}/confirm:
+    post:
+      tags: [Meal Planning]
+      operationId: confirmMealPlanItem
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmMealRequest' }
+      responses:
+        '200':
+          description: Meal confirmed; pantry is debited at most once.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MealConfirmation' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /meal-plans/{planId}/activate:
+    post:
+      tags: [Meal Planning]
+      operationId: activateMealPlan
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionRequest' }
+      responses:
+        '200':
+          description: Validated plan activated; overlapping active plan is archived atomically.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MealPlan' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /meal-plans/{planId}/archive:
+    post:
+      tags: [Meal Planning]
+      operationId: archiveMealPlan
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionRequest' }
+      responses:
+        '200':
+          description: Plan archived idempotently.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MealPlan' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /meal-plans/{planId}/grocery-list:
+    get:
+      tags: [Meal Planning]
+      operationId: getGroceryList
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Grocery shortage snapshot for the meal plan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroceryList' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /ai/provider-configs:
+    get:
+      tags: [AI Provider]
+      operationId: listProviderConfigs
+      responses:
+        '200':
+          description: Config metadata only; never includes an API key or ciphertext.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ProviderConfig' }
+    post:
+      tags: [AI Provider]
+      operationId: createProviderConfig
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveProviderConfigRequest' }
+      responses:
+        '201':
+          description: Encrypted provider configuration metadata.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderConfig' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /ai/provider-configs/{configId}:
+    parameters:
+      - $ref: '#/components/parameters/ProviderConfigId'
+    put:
+      tags: [AI Provider]
+      operationId: updateProviderConfig
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProviderConfigRequest' }
+      responses:
+        '200':
+          description: Updated config; omitted apiKey preserves the existing ciphertext.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderConfig' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [AI Provider]
+      operationId: revokeProviderConfig
+      responses:
+        '204': { description: Secret revoked and future planning uses deterministic mode. }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /ai/provider-configs/{configId}/test:
+    post:
+      tags: [AI Provider]
+      operationId: testProviderConfig
+      parameters:
+        - $ref: '#/components/parameters/ProviderConfigId'
+      responses:
+        '200':
+          description: Sanitized connection result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderTestResult' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /planning/requests:
+    post:
+      tags: [Planning]
+      operationId: createPlanningRequest
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePlanningRequest' }
+      responses:
+        '202':
+          description: Existing request is replayed for the same key and input hash.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanningRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /planning/requests/{requestId}:
+    get:
+      tags: [Planning]
+      operationId: getPlanningRequest
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Sanitized planning state and provenance.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanningRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Planning]
+      operationId: cancelPlanningRequest
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Queued/running request marked cancelled; late provider result is discarded. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /plan-proposals:
+    get:
+      tags: [Proposals]
+      operationId: listPlanProposals
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ProposalStatus' }
+      responses:
+        '200':
+          description: Owner-scoped proposals with diff, reason and provenance.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PlanProposal' }
+
+  /plan-proposals/{proposalId}/accept:
+    post:
+      tags: [Proposals]
+      operationId: acceptPlanProposal
+      parameters:
+        - $ref: '#/components/parameters/ProposalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DecideProposalRequest' }
+      responses:
+        '200':
+          description: Proposal applied once after revalidation and target version check.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanProposal' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /plan-proposals/{proposalId}/reject:
+    post:
+      tags: [Proposals]
+      operationId: rejectPlanProposal
+      parameters:
+        - $ref: '#/components/parameters/ProposalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RejectProposalRequest' }
+      responses:
+        '200':
+          description: Proposal rejected without changing the active plan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanProposal' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /planning/weekly-review:
+    get:
+      tags: [Planning]
+      operationId: getWeeklyReview
+      parameters:
+        - name: weekStart
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Timezone'
+      responses:
+        '200':
+          description: Observed, missing and inferred data are labeled separately.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WeeklyReview' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 16, maxLength: 128 }
+    Timezone:
+      name: timezone
+      in: query
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 64, example: Asia/Ho_Chi_Minh }
+    PantryItemId:
+      name: itemId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ProviderConfigId:
+      name: configId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ProposalId:
+      name: proposalId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    BadRequest:
+      description: Invalid syntax or Bean Validation failure.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+    Unauthorized:
+      description: Missing or invalid JWT.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+    Forbidden:
+      description: Banned/deleted account or forbidden resource.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+    NotFound:
+      description: Resource not found within the authenticated owner scope.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+    Conflict:
+      description: Version, idempotency payload or state transition conflict.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+    Unprocessable:
+      description: Deterministic business or safety policy rejected the request.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+    TooManyRequests:
+      description: Per-user provider/planning limit exceeded.
+      headers:
+        Retry-After: { schema: { type: integer, minimum: 1 } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [code, message, correlationId, timestamp, retryable]
+      properties:
+        code: { type: string, maxLength: 64 }
+        message: { type: string, maxLength: 500 }
+        correlationId: { type: string, format: uuid }
+        timestamp: { type: string, format: date-time }
+        retryable: { type: boolean }
+        retryAfterSeconds: { type: [integer, 'null'], minimum: 1 }
+        fields:
+          type: object
+          additionalProperties: { type: string }
+
+    ExecutionMode:
+      type: string
+      enum: [DETERMINISTIC, LLM, FALLBACK]
+    ValidationStatus:
+      type: string
+      enum: [VALID, NEEDS_INPUT, REJECTED]
+    ProposalStatus:
+      type: string
+      enum: [PENDING, ACCEPTED, REJECTED, EXPIRED, CANCELLED]
+    VersionRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer, format: int64, minimum: 0 }
+
+    TodayResponse:
+      type: object
+      additionalProperties: false
+      required: [date, timezone, executionMode, workout, nutrition, expiringPantry, primaryAction, missingInputs]
+      properties:
+        date: { type: string, format: date }
+        timezone: { type: string }
+        executionMode: { $ref: '#/components/schemas/ExecutionMode' }
+        degradedReason: { type: [string, 'null'], maxLength: 64 }
+        workout: { $ref: '#/components/schemas/TodayWorkout' }
+        nutrition: { $ref: '#/components/schemas/TodayNutrition' }
+        expiringPantry:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/PantryItem' }
+        primaryAction:
+          type: object
+          additionalProperties: false
+          required: [type, label, href]
+          properties:
+            type: { type: string, enum: [COMPLETE_PROFILE, START_WORKOUT, REVIEW_MEAL_PLAN, LOG_MEAL, REVIEW_PANTRY] }
+            label: { type: string, maxLength: 120 }
+            href: { type: string, maxLength: 255 }
+        missingInputs:
+          type: array
+          uniqueItems: true
+          items: { type: string, maxLength: 64 }
+
+    TodayWorkout:
+      type: object
+      additionalProperties: false
+      required: [available]
+      properties:
+        available: { type: boolean }
+        planId: { type: [integer, 'null'], format: int64 }
+        dayId: { type: [integer, 'null'], format: int64 }
+        title: { type: [string, 'null'], maxLength: 255 }
+        exerciseCount: { type: integer, minimum: 0 }
+    TodayNutrition:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { $ref: '#/components/schemas/ValidationStatus' }
+        targetCalories: { type: [number, 'null'], minimum: 0 }
+        consumedCalories: { type: [number, 'null'], minimum: 0 }
+        remainingCalories: { type: [number, 'null'] }
+        remainingProtein: { type: [number, 'null'] }
+        remainingCarbs: { type: [number, 'null'] }
+        remainingFat: { type: [number, 'null'] }
+
+    NutritionUnit:
+      type: object
+      additionalProperties: false
+      required: [code, dimension, decimalScale, active]
+      properties:
+        code: { type: string, maxLength: 16 }
+        dimension: { type: string, enum: [MASS, VOLUME, COUNT] }
+        decimalScale: { type: integer, minimum: 0, maximum: 6 }
+        active: { type: boolean }
+
+    SafetyDeclarationState:
+      type: string
+      enum: [UNKNOWN, NONE_DECLARED, USER_DECLARED]
+    SafetyProfile:
+      type: object
+      additionalProperties: false
+      required: [pregnancyState, eatingDisorderState, version, updatedAt]
+      properties:
+        pregnancyState: { $ref: '#/components/schemas/SafetyDeclarationState' }
+        eatingDisorderState: { $ref: '#/components/schemas/SafetyDeclarationState' }
+        safetyPolicyVersion: { type: [string, 'null'], maxLength: 64 }
+        consentedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer, format: int64, minimum: 0 }
+        updatedAt: { type: string, format: date-time }
+    UpdateSafetyProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [pregnancyState, eatingDisorderState, consent, version]
+      properties:
+        pregnancyState: { $ref: '#/components/schemas/SafetyDeclarationState' }
+        eatingDisorderState: { $ref: '#/components/schemas/SafetyDeclarationState' }
+        consent: { type: boolean, const: true }
+        version: { type: integer, format: int64, minimum: 0 }
+    SaveDietaryConstraintRequest:
+      type: object
+      additionalProperties: false
+      required: [constraintType, label, severity]
+      properties:
+        constraintType: { type: string, enum: [ALLERGY, DIETARY_PATTERN, EXCLUDED_FOOD] }
+        foodId: { type: [integer, 'null'], format: int64 }
+        label: { type: string, minLength: 1, maxLength: 255 }
+        severity: { type: string, enum: [UNKNOWN, MILD, MODERATE, SEVERE] }
+    UpdateDietaryConstraintRequest:
+      type: object
+      additionalProperties: false
+      required: [constraintType, label, severity, active, version]
+      properties:
+        constraintType: { type: string, enum: [ALLERGY, DIETARY_PATTERN, EXCLUDED_FOOD] }
+        foodId: { type: [integer, 'null'], format: int64 }
+        label: { type: string, minLength: 1, maxLength: 255 }
+        severity: { type: string, enum: [UNKNOWN, MILD, MODERATE, SEVERE] }
+        active: { type: boolean }
+        version: { type: integer, format: int64, minimum: 0 }
+    DietaryConstraint:
+      type: object
+      additionalProperties: false
+      required: [id, constraintType, label, severity, source, active, version, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        constraintType: { type: string, enum: [ALLERGY, DIETARY_PATTERN, EXCLUDED_FOOD] }
+        foodId: { type: [integer, 'null'], format: int64 }
+        label: { type: string, minLength: 1, maxLength: 255 }
+        severity: { type: string, enum: [UNKNOWN, MILD, MODERATE, SEVERE] }
+        source: { type: string, enum: [USER_DECLARED] }
+        active: { type: boolean }
+        version: { type: integer, format: int64, minimum: 0 }
+        updatedAt: { type: string, format: date-time }
+
+    PantryItem:
+      type: object
+      additionalProperties: false
+      required: [id, name, quantity, unitCode, location, leftover, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        foodId: { type: [integer, 'null'], format: int64 }
+        name: { type: string, maxLength: 255 }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitCode: { type: string, maxLength: 16 }
+        location: { type: string, enum: [PANTRY, FRIDGE, FREEZER, OTHER] }
+        expiryDate: { type: [string, 'null'], format: date }
+        leftover: { type: boolean }
+        version: { type: integer, format: int64, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    PantryPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/PantryItem' } }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, format: int64, minimum: 0 }
+    PantryMovement:
+      type: object
+      additionalProperties: false
+      required: [id, pantryItemId, movementType, quantityDelta, unitCode, quantityBefore, quantityAfter, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        pantryItemId: { type: string, format: uuid }
+        movementType: { type: string, enum: [ADD, ADJUST, CONSUME, DISCARD] }
+        quantityDelta: { type: number, not: { const: 0 } }
+        unitCode: { type: string, maxLength: 16 }
+        quantityBefore: { type: number, minimum: 0 }
+        quantityAfter: { type: number, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+    CreatePantryItemRequest:
+      type: object
+      additionalProperties: false
+      required: [name, quantity, unitCode, location, leftover, timezone]
+      properties:
+        foodId: { type: [integer, 'null'], format: int64 }
+        name: { type: string, minLength: 1, maxLength: 255 }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitCode: { type: string, minLength: 1, maxLength: 16 }
+        location: { type: string, enum: [PANTRY, FRIDGE, FREEZER, OTHER] }
+        expiryDate: { type: [string, 'null'], format: date }
+        leftover: { type: boolean }
+        timezone: { type: string, minLength: 1, maxLength: 64 }
+    UpdatePantryItemRequest:
+      type: object
+      additionalProperties: false
+      required: [name, quantity, unitCode, location, leftover, timezone, version]
+      properties:
+        foodId: { type: [integer, 'null'], format: int64 }
+        name: { type: string, minLength: 1, maxLength: 255 }
+        quantity: { type: number, minimum: 0 }
+        unitCode: { type: string, minLength: 1, maxLength: 16 }
+        location: { type: string, enum: [PANTRY, FRIDGE, FREEZER, OTHER] }
+        expiryDate: { type: [string, 'null'], format: date }
+        leftover: { type: boolean }
+        timezone: { type: string, minLength: 1, maxLength: 64 }
+        version: { type: integer, format: int64, minimum: 0 }
+    ConsumePantryItemRequest:
+      type: object
+      additionalProperties: false
+      required: [quantity, unitCode, version]
+      properties:
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitCode: { type: string, minLength: 1, maxLength: 16 }
+        version: { type: integer, format: int64, minimum: 0 }
+
+    GenerateMealPlanRequest:
+      type: object
+      additionalProperties: false
+      required: [planDate, timezone, useProvider]
+      properties:
+        planDate: { type: string, format: date }
+        timezone: { type: string, minLength: 1, maxLength: 64 }
+        useProvider: { type: boolean }
+        maxPrepMinutes: { type: [integer, 'null'], minimum: 0, maximum: 1440 }
+        budget: { type: [number, 'null'], minimum: 0 }
+        dietaryPreferences:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 64 }
+        excludedFoodIds:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items: { type: integer, format: int64 }
+    MealPlan:
+      type: object
+      additionalProperties: false
+      required: [id, startDate, endDate, timezone, nutritionStatus, validationStatus, status, items, version]
+      properties:
+        id: { type: string, format: uuid }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        timezone: { type: string }
+        calorieTarget: { type: [number, 'null'] }
+        proteinTarget: { type: [number, 'null'] }
+        carbTarget: { type: [number, 'null'] }
+        fatTarget: { type: [number, 'null'] }
+        totalCalories: { type: [number, 'null'] }
+        totalProtein: { type: [number, 'null'] }
+        totalCarbs: { type: [number, 'null'] }
+        totalFat: { type: [number, 'null'] }
+        nutritionStatus: { $ref: '#/components/schemas/ValidationStatus' }
+        validationStatus: { $ref: '#/components/schemas/ValidationStatus' }
+        status: { type: string, enum: [DRAFT, NEEDS_INPUT, VALIDATED, ACTIVE, ARCHIVED] }
+        missingInputs: { type: array, items: { type: string, maxLength: 64 } }
+        items: { type: array, items: { $ref: '#/components/schemas/MealPlanItem' } }
+        version: { type: integer, format: int64, minimum: 0 }
+    MealPlanItem:
+      type: object
+      additionalProperties: false
+      required: [id, planDate, mealNumber, ordinal, recipeName, servingQuantity, servingUnit, nutritionStatus, status, ingredients, version]
+      properties:
+        id: { type: string, format: uuid }
+        planDate: { type: string, format: date }
+        mealNumber: { type: integer, minimum: 1, maximum: 20 }
+        mealLabel: { type: [string, 'null'], maxLength: 64 }
+        ordinal: { type: integer, minimum: 1 }
+        recipeName: { type: string, maxLength: 255 }
+        servingQuantity: { type: number, exclusiveMinimum: 0 }
+        servingUnit: { type: string, maxLength: 16 }
+        prepMinutes: { type: integer, minimum: 0 }
+        calories: { type: [number, 'null'] }
+        protein: { type: [number, 'null'] }
+        carbs: { type: [number, 'null'] }
+        fat: { type: [number, 'null'] }
+        nutritionStatus: { $ref: '#/components/schemas/ValidationStatus' }
+        status: { type: string, enum: [PLANNED, PREPARED, EATEN, SKIPPED] }
+        ingredients: { type: array, items: { $ref: '#/components/schemas/MealPlanIngredient' } }
+        version: { type: integer, format: int64, minimum: 0 }
+    MealPlanIngredient:
+      type: object
+      additionalProperties: false
+      required: [id, name, requiredQuantity, unitCode, validationStatus]
+      properties:
+        id: { type: string, format: uuid }
+        foodId: { type: [integer, 'null'], format: int64 }
+        name: { type: string, maxLength: 255 }
+        requiredQuantity: { type: number, exclusiveMinimum: 0 }
+        unitCode: { type: string, maxLength: 16 }
+        calories: { type: [number, 'null'] }
+        protein: { type: [number, 'null'] }
+        carbs: { type: [number, 'null'] }
+        fat: { type: [number, 'null'] }
+        validationStatus: { $ref: '#/components/schemas/ValidationStatus' }
+    ConfirmMealRequest:
+      type: object
+      additionalProperties: false
+      required: [confirmationType, mealPlanItemVersion, pantryAllocations]
+      properties:
+        confirmationType: { type: string, enum: [PREPARED, EATEN] }
+        mealPlanItemVersion: { type: integer, format: int64, minimum: 0 }
+        pantryAllocations:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [ingredientId, pantryItemId, quantity, unitCode, pantryVersion]
+            properties:
+              ingredientId: { type: string, format: uuid }
+              pantryItemId: { type: string, format: uuid }
+              quantity: { type: number, exclusiveMinimum: 0 }
+              unitCode: { type: string, maxLength: 16 }
+              pantryVersion: { type: integer, format: int64, minimum: 0 }
+    MealConfirmation:
+      type: object
+      additionalProperties: false
+      required: [id, mealPlanItemId, confirmationType, confirmedAt]
+      properties:
+        id: { type: string, format: uuid }
+        mealPlanItemId: { type: string, format: uuid }
+        confirmationType: { type: string, enum: [PREPARED, EATEN] }
+        confirmedAt: { type: string, format: date-time }
+    GroceryList:
+      type: object
+      additionalProperties: false
+      required: [id, mealPlanId, status, calculatedAt, items, version]
+      properties:
+        id: { type: string, format: uuid }
+        mealPlanId: { type: string, format: uuid }
+        status: { type: string, enum: [DRAFT, READY, NEEDS_INPUT, COMPLETED] }
+        calculatedAt: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, requiredQuantity, unitCode, conversionStatus, purchased]
+            properties:
+              id: { type: string, format: uuid }
+              foodId: { type: [integer, 'null'], format: int64 }
+              name: { type: string, maxLength: 255 }
+              requiredQuantity: { type: number, exclusiveMinimum: 0 }
+              availableQuantity: { type: [number, 'null'], minimum: 0 }
+              missingQuantity: { type: [number, 'null'], minimum: 0 }
+              unitCode: { type: string, maxLength: 16 }
+              conversionStatus: { $ref: '#/components/schemas/ValidationStatus' }
+              purchased: { type: boolean }
+        version: { type: integer, format: int64, minimum: 0 }
+
+    SaveProviderConfigRequest:
+      type: object
+      additionalProperties: false
+      required: [providerType, baseUrl, modelIdentifier, apiKey]
+      properties:
+        providerType: { type: string, enum: [OPENAI_COMPATIBLE] }
+        baseUrl: { type: string, format: uri, minLength: 8, maxLength: 2048 }
+        modelIdentifier: { type: string, minLength: 1, maxLength: 255 }
+        apiKey: { type: string, minLength: 1, maxLength: 4096, writeOnly: true }
+    UpdateProviderConfigRequest:
+      type: object
+      additionalProperties: false
+      required: [baseUrl, modelIdentifier, enabled, version]
+      properties:
+        baseUrl: { type: string, format: uri, minLength: 8, maxLength: 2048 }
+        modelIdentifier: { type: string, minLength: 1, maxLength: 255 }
+        apiKey: { type: [string, 'null'], minLength: 1, maxLength: 4096, writeOnly: true }
+        enabled: { type: boolean }
+        version: { type: integer, format: int64, minimum: 0 }
+    ProviderConfig:
+      type: object
+      additionalProperties: false
+      required: [id, providerType, baseUrl, modelIdentifier, fingerprint, connectionStatus, enabled, version]
+      properties:
+        id: { type: string, format: uuid }
+        providerType: { type: string, enum: [OPENAI_COMPATIBLE] }
+        baseUrl: { type: string, format: uri }
+        modelIdentifier: { type: string }
+        fingerprint: { type: [string, 'null'], maxLength: 32 }
+        connectionStatus: { type: string, enum: [UNTESTED, HEALTHY, DEGRADED, INVALID, REVOKED] }
+        lastTestedAt: { type: [string, 'null'], format: date-time }
+        lastErrorCode: { type: [string, 'null'], maxLength: 64 }
+        enabled: { type: boolean }
+        version: { type: integer, format: int64, minimum: 0 }
+    ProviderTestResult:
+      type: object
+      additionalProperties: false
+      required: [status, testedAt, correlationId]
+      properties:
+        status: { type: string, enum: [HEALTHY, DEGRADED, INVALID] }
+        testedAt: { type: string, format: date-time }
+        errorCode: { type: [string, 'null'], maxLength: 64 }
+        correlationId: { type: string, format: uuid }
+
+    CreatePlanningRequest:
+      type: object
+      additionalProperties: false
+      required: [requestType, timezone, useProvider]
+      properties:
+        requestType: { type: string, enum: [MEAL_PLAN, PT_PROPOSAL, WEEKLY_REVIEW] }
+        targetDate: { type: [string, 'null'], format: date }
+        timezone: { type: string, minLength: 1, maxLength: 64 }
+        useProvider: { type: boolean }
+        checkIn:
+          type: object
+          additionalProperties: false
+          properties:
+            rpe: { type: integer, minimum: 1, maximum: 10 }
+            painLevel: { type: integer, minimum: 0, maximum: 10 }
+            painDescription: { type: string, maxLength: 500 }
+            availableEquipment: { type: array, maxItems: 50, items: { type: string, maxLength: 64 } }
+    PlanningRequest:
+      type: object
+      additionalProperties: false
+      required: [id, requestType, status, executionMode, retryCount, correlationId, ruleVersion, validatorVersion]
+      properties:
+        id: { type: string, format: uuid }
+        requestType: { type: string, enum: [MEAL_PLAN, PT_PROPOSAL, WEEKLY_REVIEW] }
+        status: { type: string, enum: [QUEUED, RUNNING, COMPLETED, DEGRADED, NEEDS_INPUT, FAILED, CANCELLED] }
+        executionMode: { $ref: '#/components/schemas/ExecutionMode' }
+        retryCount: { type: integer, minimum: 0, maximum: 2 }
+        correlationId: { type: string, format: uuid }
+        failureCode: { type: [string, 'null'], maxLength: 64 }
+        fallbackReason: { type: [string, 'null'], maxLength: 64 }
+        missingInputs: { type: array, items: { type: string, maxLength: 64 } }
+        resultResourceType: { type: [string, 'null'], enum: [MEAL_PLAN, PLAN_PROPOSAL, WEEKLY_REVIEW, null] }
+        resultResourceId: { type: [string, 'null'] }
+        ruleVersion: { type: string, maxLength: 64 }
+        validatorVersion: { type: string, maxLength: 64 }
+        providerType: { type: [string, 'null'] }
+        model: { type: [string, 'null'] }
+        promptTemplateVersion: { type: [string, 'null'] }
+        startedAt: { type: [string, 'null'], format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+
+    PlanProposal:
+      type: object
+      additionalProperties: false
+      required: [id, proposalType, sourceType, proposedDiff, reason, validationStatus, status, targetVersion, expiresAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        proposalType: { type: string, enum: [WORKOUT_SUBSTITUTION, PROGRESSION, DELOAD, MEAL_ADJUSTMENT] }
+        sourceType: { type: string, enum: [DETERMINISTIC, LLM] }
+        proposedDiff: { type: object }
+        reason: { type: string, maxLength: 1000 }
+        validationStatus: { $ref: '#/components/schemas/ValidationStatus' }
+        status: { $ref: '#/components/schemas/ProposalStatus' }
+        targetVersion: { type: integer, format: int64, minimum: 0 }
+        sourceMetadata:
+          type: object
+          additionalProperties: false
+          properties:
+            providerType: { type: [string, 'null'] }
+            model: { type: [string, 'null'] }
+            schemaVersion: { type: string }
+            validatorVersion: { type: string }
+        expiresAt: { type: string, format: date-time }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer, format: int64, minimum: 0 }
+    DecideProposalRequest:
+      type: object
+      additionalProperties: false
+      required: [proposalVersion, targetVersion]
+      properties:
+        proposalVersion: { type: integer, format: int64, minimum: 0 }
+        targetVersion: { type: integer, format: int64, minimum: 0 }
+    RejectProposalRequest:
+      type: object
+      additionalProperties: false
+      required: [proposalVersion]
+      properties:
+        proposalVersion: { type: integer, format: int64, minimum: 0 }
+        reasonCode: { type: [string, 'null'], maxLength: 64 }
+
+    WeeklyReview:
+      type: object
+      additionalProperties: false
+      required: [weekStart, weekEnd, observed, missing, inferences, executionMode]
+      properties:
+        weekStart: { type: string, format: date }
+        weekEnd: { type: string, format: date }
+        observed:
+          type: object
+          additionalProperties: false
+          required: [completedWorkouts, plannedWorkouts, loggedMealDays]
+          properties:
+            completedWorkouts: { type: integer, minimum: 0 }
+            plannedWorkouts: { type: integer, minimum: 0 }
+            loggedMealDays: { type: integer, minimum: 0, maximum: 7 }
+            weightChangeKg: { type: [number, 'null'] }
+            averageRpe: { type: [number, 'null'], minimum: 1, maximum: 10 }
+            wasteQuantity: { type: [number, 'null'], minimum: 0 }
+        missing: { type: array, uniqueItems: true, items: { type: string, maxLength: 64 } }
+        inferences:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [label, confidence, evidenceKeys]
+            properties:
+              label: { type: string, maxLength: 255 }
+              confidence: { type: number, minimum: 0, maximum: 1 }
+              evidenceKeys: { type: array, maxItems: 20, items: { type: string, maxLength: 64 } }
+        proposalId: { type: [string, 'null'], format: uuid }
+        executionMode: { $ref: '#/components/schemas/ExecutionMode' }
