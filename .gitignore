@@ -4,10 +4,23 @@ backend/target/
 # Web
 web/node_modules/
 web/dist/
+web/coverage/
 web/*.tsbuildinfo
+web/src-tauri/target/
+web/test-results/
+
+# Release output (binary stays out of Git)
+artifacts/*.exe
+artifacts/*.zip
+
+# Logs
+*.log
 
 # Mobile (sẽ thêm khi khởi tạo)
 mobile/build/
+
+# Local toolchains
+.toolchains/
 
 # IDE
 .idea/
@@ -16,5 +29,7 @@ mobile/build/
 
 # Secrets (constitution §5)
 .env
+.env.*
+!.env.example
 *.secret
 credentials/
