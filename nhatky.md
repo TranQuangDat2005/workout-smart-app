@@ -1522,3 +1522,7 @@ Theo yêu cầu của User, xóa `start-frontend.bat` (V1, chạy `npm.cmd run d
 ## 2026-12-12 — Thêm start.bat
 
 Theo yêu cầu của User, thêm `start.bat` ở gốc dự án cho bản web V2: vào `web/`, kiểm tra Node.js, chạy `npm.cmd ci` nếu thiếu `node_modules`, `npm.cmd run build`, kiểm cổng bằng `netstat`/`findstr` (cổng bận thì chỉ báo và mở trình duyệt), chạy `npm.cmd start` ở tiền cảnh và mở trình duyệt sau 2 giây qua PowerShell ẩn. `PORT` và `WORKOUTSMART_NO_BROWSER` là biến tùy chọn; nội dung ASCII, xuống dòng CRLF. `README.md` ghi cách dùng. Gate E: (A) kiểm trích dẫn của dòng mở trình duyệt bằng bản sao in chữ thay vì mở trình duyệt; (B) chạy file thật trên cổng 8099 với `WORKOUTSMART_NO_BROWSER=1`: HTTP 200 sau 7 giây, API 401, tiêu đề bảo mật có mặt, tắt cây tiến trình bằng `taskkill /T` và không còn listener; (C) cổng bận: báo đúng và không khởi động thêm. Chưa kiểm bước mở trình duyệt thật để không bật tab trên máy User. Chưa commit.
+
+## 2026-12-12 — Commit theo yêu cầu của User
+
+`0a66612` feat Add workout statistics page (16 file); `06168da` chore Remove root launcher and bootstrap scripts (kèm phần README tương ứng); `a7c37eb` chore Add start.bat launcher (kèm `.gitattributes` giữ CRLF cho `*.bat` và ba mục nhật ký ở trên). Các câu “chưa commit” trong ba mục trên được thay thế bằng các commit này. Tác giả đúng là `Trần Quang Đạt <datquangtran05@gmail.com>` sau khi sửa `.git/config`. Không push, không merge.
