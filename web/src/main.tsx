@@ -1,16 +1,21 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
 import App from './App';
-import { AuthProvider } from './context/AuthContext';
+import { hydrateNativeDocuments, isNativePersistence } from './desktop/documentStore';
+import AccountApp from './account/AccountApp';
+import './assets/design/inter.css';
 import './index.css';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </BrowserRouter>
-  </React.StrictMode>,
-);
+const root=ReactDOM.createRoot(document.getElementById('root')!);
+
+hydrateNativeDocuments()
+  .then(()=>root.render(<React.StrictMode>{isNativePersistence() ? <App/> : <AccountApp/>}</React.StrictMode>))
+  .catch((error:unknown)=>root.render(
+    <main className="local-page">
+      <section className="local-card">
+        <h1>Không thể mở dữ liệu local</h1>
+        <p role="alert">{String((error as Error).message??error)}</p>
+        <button className="primary" onClick={()=>window.location.reload()}>Thử lại</button>
+      </section>
+    </main>,
+  ));

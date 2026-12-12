@@ -1,0 +1,13 @@
+.web-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-16);
+  border-bottom: 1px solid var(--border-dark);
+  background: var(--near-black);
+  font-size: .875rem;
+}
+.web-account span { min-width: 0; overflow-wrap: anywhere; }
+.web-account button { padding: var(--space-8) var(--space-12); }

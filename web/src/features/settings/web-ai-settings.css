@@ -1,0 +1,19 @@
+.web-ai-providers {
+  display: grid;
+  gap: var(--space-8);
+  list-style: none;
+}
+
+.web-ai-providers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+  padding: var(--space-12);
+  border: 1px solid var(--border-dark);
+  border-radius: var(--r-card);
+}
+
+.web-ai-providers span { color: var(--text-secondary); }
+.web-ai-settings > button { justify-self: start; }

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "WorkoutSmartApp",
+  "version": "2.5.3",
+  "identifier": "com.workoutsmart.desktop",
+  "build": {
+    "beforeDevCommand": "npm.cmd run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm.cmd run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "WorkoutSmartApp",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 360,
+        "minHeight": 560
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Trần Quang Đạt",
+    "copyright": "Copyright © 2026 Trần Quang Đạt. All rights reserved.",
+    "license": "LicenseRef-WorkoutSmartApp-Commercial",
+    "licenseFile": "legal/EULA.txt",
+    "category": "HealthcareAndFitness",
+    "shortDescription": "Ứng dụng local-first cho tập luyện và dinh dưỡng cá nhân.",
+    "longDescription": "WorkoutSmartApp giúp lập lịch, ghi nhận buổi tập, theo dõi dinh dưỡng và dùng trợ lý AI tùy chọn mà không cần tài khoản WorkoutSmartApp.",
+    "icon": ["icons/icon.ico"],
+    "windows": {
+      "allowDowngrades": false,
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "languages": ["Vietnamese", "English"],
+        "displayLanguageSelector": true,
+        "startMenuFolder": "WorkoutSmartApp"
+      }
+    }
+  }
+}

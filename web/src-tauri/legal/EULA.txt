@@ -1,0 +1,82 @@
+THỎA THUẬN CẤP PHÉP NGƯỜI DÙNG CUỐI
+WORKOUTSMARTAPP 2.4.0
+Cập nhật: 22/11/2026
+
+QUAN TRỌNG: VUI LÒNG ĐỌC KỸ. BẰNG VIỆC CÀI ĐẶT HOẶC SỬ DỤNG
+WORKOUTSMARTAPP ("PHẦN MỀM"), BẠN ĐỒNG Ý BỊ RÀNG BUỘC BỞI THỎA THUẬN
+NÀY. NẾU KHÔNG ĐỒNG Ý, KHÔNG CÀI ĐẶT HOẶC SỬ DỤNG PHẦN MỀM.
+
+1. BÊN CẤP PHÉP
+
+Bên cấp phép và publisher là Trần Quang Đạt ("Bên cấp phép"). WorkoutSmartApp
+là phần mềm desktop local-first dành cho một người dùng cá nhân.
+
+2. PHẠM VI CẤP PHÉP
+
+Sau khi thanh toán hợp lệ, Bên cấp phép cấp cho người mua một quyền sử dụng có
+giới hạn, không độc quyền, không chuyển nhượng và không được cấp phép lại để cài
+đặt và sử dụng Phần mềm trên các thiết bị Windows mà chính người mua sở hữu hoặc
+kiểm soát, chỉ cho mục đích cá nhân. Đây là cấp phép sử dụng, không phải chuyển
+nhượng quyền sở hữu trí tuệ.
+
+3. HẠN CHẾ
+
+Trừ khi pháp luật bắt buộc cho phép, bạn không được bán lại, cho thuê, phân phối,
+đăng công khai, cấp phép lại, né biện pháp bảo vệ, dịch ngược hoặc tạo sản phẩm
+phái sinh từ Phần mềm. Bạn không được dùng một bản mua để cung cấp dịch vụ cho
+nhiều người hoặc tổ chức nếu chưa có thỏa thuận riêng bằng văn bản.
+
+4. DỮ LIỆU VÀ DỊCH VỤ BÊN THỨ BA
+
+Dữ liệu cốt lõi được lưu local. Khóa provider AI và khóa đồng bộ được lưu trong
+Windows Credential Manager khi tính năng tương ứng được cấu hình. Việc dùng LLM
+provider hoặc OneDrive là tùy chọn và chịu điều khoản, chính sách riêng của nhà
+cung cấp đó. Bạn chịu trách nhiệm với API key, tài khoản bên thứ ba, bản sao lưu
+và nội dung bạn nhập vào Phần mềm.
+
+5. SỨC KHỎE VÀ AI
+
+Phần mềm chỉ hỗ trợ ghi chép, lập kế hoạch và cung cấp thông tin chung; không phải
+thiết bị y tế, bác sĩ, chuyên gia dinh dưỡng hoặc dịch vụ cấp cứu. Kết quả tính toán
+và nội dung AI có thể không phù hợp với tình trạng cá nhân. Hãy hỏi chuyên gia y tế
+đủ điều kiện trước khi thay đổi đáng kể việc tập luyện hoặc dinh dưỡng, và ngừng sử
+dụng nếu có dấu hiệu bất thường. AI không tự động thay đổi dữ liệu canonical nếu
+chưa qua validation/preview/confirm của sản phẩm.
+
+6. CẬP NHẬT VÀ HỖ TRỢ
+
+Bản mua không mặc nhiên bao gồm mọi phiên bản lớn, dịch vụ cloud, API key hoặc
+chi phí của bên thứ ba. Phạm vi update, support và refund cụ thể theo mô tả tại
+kênh bán và pháp luật bắt buộc áp dụng. Khi yêu cầu support, bạn có thể phải cung
+cấp version, mã lỗi đã được làm sạch và bằng chứng mua hàng; không gửi API key,
+credential hoặc database chứa dữ liệu sức khỏe nếu chưa có hướng dẫn an toàn.
+
+7. QUYỀN SỞ HỮU
+
+Phần mềm, nhãn hiệu, thiết kế và mã nguồn thuộc Bên cấp phép hoặc bên cấp phép
+thứ ba tương ứng. Các thành phần bên thứ ba tiếp tục chịu giấy phép riêng được
+liệt kê trong THIRD-PARTY-NOTICES.md của bộ phát hành.
+
+8. BẢO HÀNH VÀ GIỚI HẠN TRÁCH NHIỆM
+
+TRONG PHẠM VI PHÁP LUẬT CHO PHÉP, PHẦN MỀM ĐƯỢC CUNG CẤP "NGUYÊN TRẠNG" VÀ
+"TÙY TÌNH TRẠNG SẴN CÓ", KHÔNG BẢO ĐẢM KẾT QUẢ SỨC KHỎE, TÍNH TƯƠNG THÍCH VỚI
+MỌI THIẾT BỊ HOẶC DỊCH VỤ BÊN THỨ BA. TRONG PHẠM VI PHÁP LUẬT CHO PHÉP, TỔNG
+TRÁCH NHIỆM CỦA BÊN CẤP PHÉP KHÔNG VƯỢT QUÁ SỐ TIỀN BẠN ĐÃ TRẢ CHO BẢN PHẦN
+MỀM LIÊN QUAN. KHÔNG ĐIỀU KHOẢN NÀO LOẠI TRỪ QUYỀN NGƯỜI TIÊU DÙNG MÀ PHÁP
+LUẬT KHÔNG CHO PHÉP LOẠI TRỪ.
+
+9. CHẤM DỨT
+
+Quyền sử dụng chấm dứt nếu bạn vi phạm nghiêm trọng Thỏa thuận này và không khắc
+phục khi có thể. Khi chấm dứt, bạn phải ngừng sử dụng và xóa các bản sao thuộc
+quyền kiểm soát của mình, trừ phần phải lưu theo pháp luật.
+
+10. ĐIỀU KHOẢN CHUNG
+
+Nếu một điều khoản không thể thi hành, phần còn lại vẫn có hiệu lực. Pháp luật bảo
+vệ người tiêu dùng bắt buộc tại nơi bạn cư trú được ưu tiên khi áp dụng. Phiên bản
+EULA đi kèm installer là phiên bản điều chỉnh bản release đó.
+
+LƯU Ý CHO PUBLISHER: Đây là mẫu vận hành kỹ thuật, cần được cố vấn pháp lý duyệt
+theo quốc gia/kênh bán trước khi phát hành thương mại rộng rãi.

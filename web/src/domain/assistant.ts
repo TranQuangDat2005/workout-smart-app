@@ -1,0 +1,6 @@
+import { ProfileInput } from '../desktop/profile';
+import { suggestionRange, tdee } from './nutrition';
+export interface CalorieProposal { kind:'calorie_adjustment'; adjustment:number; before:number|undefined; reason:string }
+export interface AssistantReply { text:string; proposal?:CalorieProposal }
+export function answerLocally(prompt:string,profile:ProfileInput):AssistantReply {const q=prompt.toLocaleLowerCase('vi');if(!q.includes('calo')&&!q.includes('tdee')&&!q.includes('giảm')&&!q.includes('tăng'))return {text:'Mình đang ở chế độ offline. Bạn có thể hỏi về TDEE, mục tiêu calo hoặc cách điều chỉnh năng lượng.'};try{const total=tdee(profile);const [min,max]=suggestionRange(profile.goalType,total);if(min===0&&max===0)return {text:`TDEE ước tính của bạn là ${total} kcal/ngày. Với mục tiêu hiện tại, nên bắt đầu ở mức duy trì và theo dõi xu hướng.`};const adjustment=Math.round(((min+max)/2)/25)*25;return {text:`TDEE ước tính là ${total} kcal/ngày. Khoảng tham khảo theo hồ sơ là ${min} đến ${max} kcal so với TDEE.`,proposal:{kind:'calorie_adjustment',adjustment,before:profile.customCalorieAdjustment,reason:'Điểm giữa của khoảng tham khảo deterministic; cần theo dõi và điều chỉnh sau.'}}}catch(error){return {text:`Chưa thể gợi ý vì ${(error as Error).message}. Hãy bổ sung hồ sơ trước.`}}
+}

@@ -1,0 +1,116 @@
+import { getWebAssistant } from '../../account/storage';
+import './web-ai-settings.css';
+import MaterialIcon from '../../components/MaterialIcon';
+import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  deleteLlmCredential, deleteLlmProvider, discoverLlmModels, isNativeAssistant, listLlmProviders,
+  LlmProvider, ProviderKind, saveLlmProvider, SaveLlmProviderInput, setLlmCredential, testLlmProvider,
+} from '../../desktop/assistant';
+
+interface ProviderPreset { name:string; baseUrl:string; model:string; credentialRequired:boolean; description:string }
+
+const catalog:Record<ProviderKind,ProviderPreset>={
+  openai:{name:'OpenAI',baseUrl:'https://api.openai.com/v1',model:'gpt-5-mini',credentialRequired:true,description:'Sử dụng API key từ OpenAI Platform.'},
+  anthropic:{name:'Anthropic',baseUrl:'https://api.anthropic.com/v1',model:'claude-sonnet-4-5',credentialRequired:true,description:'Sử dụng API key từ Anthropic Console.'},
+  gemini:{name:'Google AI',baseUrl:'https://generativelanguage.googleapis.com/v1beta',model:'gemini-2.5-flash',credentialRequired:true,description:'Kết nối trực tiếp với Gemini API.'},
+  openrouter:{name:'OpenRouter',baseUrl:'https://openrouter.ai/api/v1',model:'openai/gpt-5-mini',credentialRequired:true,description:'Truy cập nhiều model qua một gateway.'},
+  ollama:{name:'Ollama',baseUrl:'http://127.0.0.1:11434/v1',model:'llama3.2',credentialRequired:false,description:'Chạy model cục bộ trên thiết bị này.'},
+  openai_compatible:{name:'OpenAI Compatible',baseUrl:'https://example.com/v1',model:'model-id',credentialRequired:true,description:'Kết nối endpoint tương thích OpenAI.'},
+};
+
+function createDraft(kind:ProviderKind='openai',provider?:LlmProvider):SaveLlmProviderInput{
+  const preset=catalog[kind];
+  if(!provider)return {kind,name:preset.name,baseUrl:preset.baseUrl,modelId:preset.model,enabled:true,isDefault:false,credentialRequired:preset.credentialRequired,customHeaders:{}};
+  return {id:provider.id,kind:provider.kind,name:provider.name,baseUrl:provider.baseUrl,enabled:provider.enabled,isDefault:provider.isDefault,credentialRequired:provider.credentialRequired,customHeaders:provider.customHeaders,modelId:provider.selectedModelId??provider.models[0]?.modelId??'',modelDisplayName:provider.models.find(model=>model.isDefault)?.displayName};
+}
+
+function ProviderGlyph({kind}:{kind:ProviderKind}){
+  const mark={openai:'O',anthropic:'A',gemini:'G',openrouter:'R',ollama:'L',openai_compatible:'C'}[kind];
+  return <span className="llm-provider-glyph" aria-hidden="true">{mark}</span>;
+}
+
+function validateDraft(input:SaveLlmProviderInput):string|undefined{
+  if(!input.name.trim())return 'Tên provider không được để trống.';
+  if(!input.modelId.trim())return 'Model ID không được để trống.';
+  try{const url=new URL(input.baseUrl);if(!['https:','http:'].includes(url.protocol))return 'Base URL phải dùng HTTP hoặc HTTPS.';}catch{return 'Base URL không hợp lệ.';}
+  return undefined;
+}
+
+export default function LlmProviderSettings({onChanged,onOpenAssistant}:{onChanged?:()=>void;onOpenAssistant?:()=>void}){
+  const native=isNativeAssistant();
+  const [providers,setProviders]=useState<LlmProvider[]>([]);
+  const [editing,setEditing]=useState<SaveLlmProviderInput>();
+  const [apiKey,setApiKey]=useState('');
+  const [inlineKeys,setInlineKeys]=useState<Record<string,string>>({});
+  const [addOpen,setAddOpen]=useState(false);
+  const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
+  const [busy,setBusy]=useState(false);
+  const selected=useMemo(()=>editing?.id?providers.find(provider=>provider.id===editing.id):undefined,[editing,providers]);
+  const reload=useCallback(async()=>{if(!native)return;try{setProviders(await listLlmProviders());}catch(caught){setError((caught as Error).message);}},[native]);
+
+  useEffect(()=>{void reload();},[reload]);
+  useEffect(()=>{const close=(event:globalThis.KeyboardEvent)=>{if(event.key==='Escape')setAddOpen(false);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[]);
+
+  function clearMessages(){setError('');setNotice('');}
+  async function runAction(run:()=>Promise<unknown>,message:string){setBusy(true);clearMessages();try{await run();await reload();setNotice(message);onChanged?.();return true;}catch(caught){setError((caught as Error).message);return false;}finally{setBusy(false);}}
+  async function saveInlineKey(provider:LlmProvider){const key=inlineKeys[provider.id]?.trim()??'';if(key.length<8){setError('API key phải có ít nhất 8 ký tự.');return;}try{await runAction(()=>setLlmCredential(provider.id,key),`Đã lưu API key cho ${provider.name}.`);}finally{setInlineKeys(current=>({...current,[provider.id]:''}));}}
+  function confirmInlineKey(event:KeyboardEvent<HTMLInputElement>,provider:LlmProvider){if(event.key==='Enter'){event.preventDefault();void saveInlineKey(provider);}}
+
+  async function saveProvider(event:FormEvent){
+    event.preventDefault();if(!editing)return;const validation=validateDraft(editing);if(validation){setError(validation);return;}
+    setBusy(true);clearMessages();
+    try{const saved=await saveLlmProvider({...editing,name:editing.name.trim(),baseUrl:editing.baseUrl.trim(),modelId:editing.modelId.trim()});if(apiKey.trim())await setLlmCredential(saved.id,apiKey.trim());setEditing(undefined);await reload();setNotice(`Đã lưu provider ${saved.name}.`);onChanged?.();}
+    catch(caught){setError((caught as Error).message);}finally{setBusy(false);setApiKey('');}
+  }
+
+  function openNew(kind:ProviderKind){setEditing(createDraft(kind));setAddOpen(false);clearMessages();}
+  function closeEditor(){setEditing(undefined);setApiKey('');clearMessages();}
+
+  if(!native) {
+    const services = getWebAssistant()?.providers;
+    const configured = services?.some(service=>service.configured);
+    return <section className="panel llm-settings llm-browser-fallback web-ai-settings">
+      <h2>Nhà cung cấp AI</h2>
+      <p>{configured ? 'Mở Trợ lý AI và chọn dịch vụ ở mục Chế độ trả lời.' : 'Bạn có thể dùng Trợ lý AI ngoại tuyến ngay.'}</p>
+      {onOpenAssistant && <button type="button" className="primary" onClick={onOpenAssistant}>Mở Trợ lý AI</button>}
+      {services ? <>
+        <ul className="web-ai-providers" aria-label="Trạng thái nhà cung cấp">
+          {services.map(service=><li key={service.id}><strong>{service.name}</strong>
+            <span>{service.configured ? 'Đã cấp khóa' : 'Chưa cấp khóa'}</span>
+          </li>)}
+        </ul>
+        <p>Quản trị viên máy chủ quản lý khóa API.</p>
+      </> : <p>Cấu hình nhà cung cấp cá nhân chỉ khả dụng trong ứng dụng desktop.</p>}
+    </section>;
+  }
+
+  if(editing)return <section className="panel llm-settings llm-provider-subpage" aria-labelledby="llm-editor-title">
+    <div className="llm-subpage-nav"><button type="button" className="llm-ghost-button" onClick={closeEditor} aria-label="Quay lại LLM Providers"><MaterialIcon name="chevron_left"/> <span>LLM Providers</span></button></div>
+    <div className="llm-subpage-heading"><ProviderGlyph kind={editing.kind}/><div><h2 id="llm-editor-title">{editing.id?editing.name:`Thêm ${catalog[editing.kind].name}`}</h2><p>{catalog[editing.kind].description}</p></div></div>
+    {error&&<p role="alert" className="error">{error}</p>}
+    <form className="llm-provider-form" onSubmit={saveProvider}>
+      <div className="llm-form-row"><div><label htmlFor="llm-provider-kind">Loại provider</label><p>Protocol dùng để giao tiếp với endpoint.</p></div><select id="llm-provider-kind" value={editing.kind} disabled={Boolean(editing.id)} onChange={event=>setEditing(createDraft(event.target.value as ProviderKind))}>{Object.entries(catalog).map(([value,item])=><option value={value} key={value}>{item.name}</option>)}</select></div>
+      <div className="llm-form-row"><div><label htmlFor="llm-provider-name">Tên provider</label><p>Tên hiển thị trong Settings và model selector.</p></div><input id="llm-provider-name" required maxLength={80} value={editing.name} onChange={event=>setEditing({...editing,name:event.target.value})}/></div>
+      <div className="llm-form-row"><div><label htmlFor="llm-base-url">API URL</label><p>Remote endpoint phải dùng HTTPS; HTTP chỉ dành cho loopback local.</p></div><input id="llm-base-url" required type="url" maxLength={2048} value={editing.baseUrl} onChange={event=>setEditing({...editing,baseUrl:event.target.value})}/></div>
+      <div className="llm-form-row"><div><label htmlFor="llm-model-id">Model ID</label><p>Model mặc định của provider này.</p></div><div className="llm-field-stack"><input id="llm-model-id" required maxLength={200} list="provider-models" value={editing.modelId} onChange={event=>setEditing({...editing,modelId:event.target.value})}/><datalist id="provider-models">{selected?.models.map(model=><option value={model.modelId} key={model.modelId}>{model.displayName}</option>)}</datalist>{editing.id&&<button type="button" className="llm-outlined-button" disabled={busy} onClick={()=>void runAction(()=>discoverLlmModels(editing.id!),'Đã cập nhật model catalog.')}>Tải danh sách model</button>}</div></div>
+      {editing.credentialRequired&&<div className="llm-form-row"><div><label htmlFor="llm-api-key">API key</label><p>{editing.id?'Để trống để giữ key hiện tại.':'Key được lưu trong Windows Credential Manager.'}</p></div><input id="llm-api-key" aria-label="API key provider" type="password" autoComplete="off" placeholder="xxxxxxxxxxxxxxxxxxxx" value={apiKey} onChange={event=>setApiKey(event.target.value)}/></div>}
+      <div className="llm-form-row"><div><span className="llm-field-label">Trạng thái</span><p>Provider đã tắt sẽ không xuất hiện trong model selector.</p></div><label className="llm-checkbox"><input type="checkbox" checked={editing.enabled} onChange={event=>setEditing({...editing,enabled:event.target.checked})}/><span>Bật provider</span></label></div>
+      <div className="llm-form-row"><div><span className="llm-field-label">Model mặc định</span><p>Dùng provider này khi mở cuộc trò chuyện mới.</p></div><label className="llm-checkbox"><input type="checkbox" checked={editing.isDefault} onChange={event=>setEditing({...editing,isDefault:event.target.checked})}/><span>Đặt làm mặc định</span></label></div>
+      {editing.id&&<div className="llm-provider-utilities"><button type="button" className="llm-outlined-button" disabled={busy||!editing.enabled||Boolean(selected?.credentialRequired&&!selected.configured)} onClick={()=>void runAction(()=>testLlmProvider(editing.id!),'Kết nối thành công.')}>Kiểm tra kết nối</button><button type="button" className="llm-danger-button" disabled={busy} onClick={()=>{if(window.confirm(`Xóa provider ${editing.name}?`))void runAction(()=>deleteLlmProvider(editing.id!),`Đã xóa provider ${editing.name}.`).then(deleted=>{if(deleted)setEditing(undefined);});}}>Xóa provider</button></div>}
+      <div className="llm-form-actions"><button type="button" className="llm-ghost-button" onClick={closeEditor}>Hủy</button><button className="llm-filled-button" disabled={busy}>{busy?'Đang lưu…':'Lưu provider'}</button></div>
+    </form>
+  </section>;
+
+  return <section className="panel llm-settings" aria-labelledby="llm-settings-title">
+    <div className="llm-settings-heading"><div><h2 id="llm-settings-title">LLM Providers</h2><p>Thêm provider để sử dụng các tính năng AI của WorkoutSmart.</p></div><div className="llm-add-provider"><button type="button" className="llm-outlined-button" aria-expanded={addOpen} aria-haspopup="menu" onClick={()=>setAddOpen(value=>!value)}>＋ Thêm provider</button>{addOpen&&<div className="llm-provider-menu" role="menu"><span>Providers</span>{(['openai','anthropic','gemini','openrouter','ollama'] as ProviderKind[]).map(kind=><button type="button" role="menuitem" key={kind} onClick={()=>openNew(kind)}><ProviderGlyph kind={kind}/>{catalog[kind].name}</button>)}<span>Compatible APIs</span><button type="button" role="menuitem" onClick={()=>openNew('openai_compatible')}><ProviderGlyph kind="openai_compatible"/>OpenAI</button><button type="button" role="menuitem" onClick={()=>openNew('anthropic')}><ProviderGlyph kind="anthropic"/>Anthropic</button></div>}</div></div>
+    {error&&<p role="alert" className="error">{error}</p>}{notice&&<p role="status" className="success">{notice}</p>}
+    <div className="llm-provider-list">{providers.length===0&&<p className="llm-empty-provider">Chưa có provider. Chọn “Thêm provider” để bắt đầu.</p>}{providers.map(provider=><section className="llm-provider-section" key={provider.id} aria-labelledby={`provider-${provider.id}`}>
+      <div className="llm-provider-header"><ProviderGlyph kind={provider.kind}/><h3 id={`provider-${provider.id}`}>{provider.name}</h3>{provider.isDefault&&<span>Mặc định</span>}<div/></div>
+      <div className="llm-provider-body">
+        {provider.credentialRequired?(provider.configured?<div className="llm-configured-key"><MaterialIcon name="check"/><strong>API key đã cấu hình</strong><button type="button" className="llm-outlined-button" disabled={busy} onClick={()=>void runAction(()=>deleteLlmCredential(provider.id),`Đã đặt lại API key của ${provider.name}.`)}>Đặt lại key</button></div>:<div className="llm-api-key-row"><div><strong>API key</strong><p>{catalog[provider.kind].description} Key chỉ được lưu trong kho credential của hệ điều hành.</p></div><div className="llm-key-control"><input aria-label={`${provider.name} API key`} type="password" autoComplete="off" placeholder="xxxxxxxxxxxxxxxxxxxx" value={inlineKeys[provider.id]??''} onKeyDown={event=>confirmInlineKey(event,provider)} onChange={event=>setInlineKeys(current=>({...current,[provider.id]:event.target.value}))}/><button type="button" className="llm-outlined-button" disabled={busy} onClick={()=>void saveInlineKey(provider)}>Lưu key</button></div></div>):<div className="llm-local-provider-note"><strong>Không cần API key</strong><p>{catalog[provider.kind].description}</p></div>}
+        <div className="llm-configure-row"><div><strong>Cấu hình provider</strong><p>{provider.selectedModelId??'Chưa chọn model'} · {provider.enabled?'Đang bật':'Đã tắt'}</p></div><button type="button" className="llm-ghost-button" onClick={()=>{setEditing(createDraft(provider.kind,provider));clearMessages();}}>Cấu hình <MaterialIcon name="chevron_right"/></button></div>
+      </div>
+    </section>)}</div>
+  </section>;
+}
