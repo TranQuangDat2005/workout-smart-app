@@ -10,7 +10,7 @@ Trợ lý AI là tùy chọn. Trên web, khóa API nằm ở máy chủ và mỗ
 ## Yêu cầu
 
 - Node.js 26 và npm.
-- Để build desktop: toolchain Rust được cài trong dự án, không cần cài toàn hệ thống.
+- Để build desktop: Rust stable kèm rustfmt và Tauri CLI. Máy hiện tại có sẵn toolchain trong `.toolchains/` (không thuộc Git); máy khác cần cài Rust trước.
 
 ## Chạy bản web
 
@@ -44,17 +44,16 @@ Chạy trong `web/`:
 | `npm.cmd run test:e2e:production` | Chromium trên server Node thật với bản build; chạy sau `build` |
 | `npm.cmd run test:commercial` | Bộ kiểm tra gói thương mại desktop |
 
-Desktop, chạy từ gốc dự án:
+Desktop, chạy từ gốc dự án. Bốn lệnh này dùng toolchain nằm trong `.toolchains/`; máy nào đã có `cargo` trong PATH thì bỏ hai lệnh `$env:` và gọi `cargo` trực tiếp.
 
 ```powershell
-.\bootstrap-tauri-local.ps1     # tải toolchain Rust vào .toolchains nếu chưa có
 $env:CARGO_HOME = "$PWD\.toolchains\cargo"
 $env:RUSTUP_HOME = "$PWD\.toolchains\rustup"
 & .\.toolchains\cargo\bin\cargo.exe fmt --manifest-path web\src-tauri\Cargo.toml --check
 & .\.toolchains\cargo\bin\cargo.exe test --manifest-path web\src-tauri\Cargo.toml --locked
 ```
 
-`.\bootstrap-tauri-local.ps1 -Build` build installer desktop.
+Để build installer desktop, chạy `cargo tauri build` trong thư mục `web/`.
 
 ## Bố cục
 
