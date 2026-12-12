@@ -14,6 +14,8 @@ Trợ lý AI là tùy chọn. Trên web, khóa API nằm ở máy chủ và mỗ
 
 ## Chạy bản web
 
+Nhấn đúp `start.bat` ở gốc dự án để tự cài dependency nếu thiếu, build, khởi động server và mở trình duyệt tại http://127.0.0.1:8080. Hoặc chạy tay:
+
 ```powershell
 cd web
 npm.cmd ci
