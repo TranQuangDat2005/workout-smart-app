@@ -2,7 +2,7 @@ import { isNativePersistence } from '../../desktop/documentStore';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import MaterialIcon, { type MaterialIconName } from '../../components/MaterialIcon';
 
-export type WorkspaceView = 'home' | 'schedule' | 'library' | 'history' | 'food-reference' | 'nutrition' | 'pantry' | 'statistics' | 'settings' | 'workout';
+export type WorkspaceView = 'home' | 'schedule' | 'library' | 'history' | 'workout-stats' | 'food-reference' | 'nutrition' | 'pantry' | 'statistics' | 'settings' | 'workout';
 export type ChromeView = Exclude<WorkspaceView, 'workout'>;
 
 const groups: Array<{ label: string; items: Array<{ view: ChromeView; label: string; icon: MaterialIconName }> }> = [
@@ -11,6 +11,7 @@ const groups: Array<{ label: string; items: Array<{ view: ChromeView; label: str
     { view: 'schedule', label: 'Lịch tập', icon: 'calendar_month' },
     { view: 'library', label: 'Kho bài tập', icon: 'fitness_center' },
     { view: 'history', label: 'Lịch sử', icon: 'history' },
+    { view: 'workout-stats', label: 'Thống kê tập', icon: 'trending_up' },
   ] },
   { label: 'Dinh dưỡng', items: [
     { view: 'nutrition', label: 'Thực đơn', icon: 'restaurant' },
@@ -26,6 +27,7 @@ const pageMeta: Record<ChromeView, { title: string; description: string }> = {
   schedule: { title: 'Kế hoạch luyện tập', description: 'Sắp xếp lịch tuần và các campaign đang chờ.' },
   library: { title: 'Kho bài tập', description: 'Tìm, tạo và quản lý bài tập.' },
   history: { title: 'Lịch sử', description: 'Xem lại buổi tập và dữ liệu đã ghi nhận.' },
+  'workout-stats': { title: 'Thống kê tập luyện', description: 'Khối lượng, chuỗi tuần, kỷ lục cá nhân và cân nặng theo khoảng thời gian.' },
   nutrition: { title: 'Thực đơn', description: 'Lập kế hoạch theo ngày và ghi nhận những gì đã ăn.' },
   'food-reference': { title: 'Dữ liệu thực phẩm', description: 'Lưu thông tin trên nhãn để dùng cho kho và thực đơn.' },
   pantry: { title: 'Kho thực phẩm', description: 'Quản lý nguyên liệu và lập kế hoạch bữa ăn.' },

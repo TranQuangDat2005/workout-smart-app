@@ -130,3 +130,17 @@ test('distinguishes a substituted exercise in completed history', () => {
     && element.textContent?.includes('Squat (thay cho Chống đẩy)') === true
   ))).toBeInTheDocument();
 });
+
+test('shows workout statistics for completed sessions from the training navigation', () => {
+  localStorage.setItem('workoutsmart.web.workout-sessions.v1', JSON.stringify([{
+    id: 'stats-1', date: '2026-11-23', title: 'Buổi có kỷ lục', status: 'completed',
+    startedAt: '2026-11-23T01:00:00Z', endedAt: '2026-11-23T02:00:00Z',
+    snapshot: [{ exerciseId: 'squat', sets: 1, reps: 10, restSeconds: 60 }],
+    sets: [{ exerciseId: 'squat', setNumber: 1, reps: 10, weightKg: 20, completedAt: '2026-11-23T01:10:00Z' }],
+  }]));
+  render(<WorkoutWorkspace profile={profile} onEditProfile={jest.fn()} onProfileSaved={jest.fn()}/>);
+  fireEvent.click(screen.getByRole('button', { name: 'Thống kê tập' }));
+  expect(screen.getByRole('heading', { name: 'Thống kê tập luyện' })).toBeInTheDocument();
+  expect(screen.getByText('200 kg')).toBeInTheDocument();
+  expect(screen.getByRole('rowheader', { name: 'Squat' })).toBeInTheDocument();
+});

@@ -39,3 +39,16 @@ export async function saveProfile(input: ProfileInput): Promise<ProfileInput> {
   await writeItems({[PROFILE_KEY]:JSON.stringify(normalized),[HISTORY_KEY]:JSON.stringify(history)});
   return normalized;
 }
+
+export interface ProfileSnapshot { profile: ProfileInput; recordedAt: string }
+
+// Only the web runtime stores this history as a document. Desktop keeps its
+// history natively, where no command reads it back yet, so this yields nothing there.
+export function loadProfileHistory(): ProfileSnapshot[] {
+  try {
+    const value: unknown = JSON.parse(readItem(HISTORY_KEY) ?? '[]');
+    return Array.isArray(value) ? value as ProfileSnapshot[] : [];
+  } catch {
+    return [];
+  }
+}

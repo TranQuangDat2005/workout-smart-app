@@ -26,6 +26,12 @@ test('changes workspace and keeps customer navigation names', () => {
   expect(screen.getByRole('button', { name: 'Kho thực phẩm' })).toBeInTheDocument();
 });
 
+test('opens workout statistics from the training group', () => {
+  const { props } = renderChrome();
+  fireEvent.click(screen.getByRole('button', { name: 'Thống kê tập' }));
+  expect(props.onViewChange).toHaveBeenCalledWith('workout-stats');
+});
+
 test('opens mobile navigation and closes it with Escape', () => {
   renderChrome();
   const menu = screen.getByRole('button', { name: 'Mở điều hướng' });

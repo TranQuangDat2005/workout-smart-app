@@ -1,4 +1,4 @@
-import { estimatedOneRepMax, personalRecords, streakStatus, streakWeeks, summarize } from './statistics';
+import { estimatedOneRepMax, personalRecords, streakStatus, streakWeeks, summarize, weightHistory } from './statistics';
 import { WorkoutSession } from './workout';
 
 const session = (id: string, date: string, status: WorkoutSession['status'] = 'completed'): WorkoutSession => ({
@@ -88,6 +88,7 @@ test('filters inclusive ranges and aggregates weight, macros, trend and completi
   );
   expect(result).toMatchObject({
     sessions: 1,
+    startedSessions: 2,
     weightStart: 80,
     weightEnd: 79.5,
     weightChange: -0.5,
@@ -111,4 +112,17 @@ test('excludes planned meals and keeps the immutable eaten nutrition snapshot', 
     metrics: [],
   };
   expect(summarize([], nutrition)).toMatchObject({ calories: 120, macros: { protein: 4, carbs: 20, fat: 2 } });
+});
+
+test('combines recorded body metrics with weights saved in profile history', () => {
+  const metrics = [{ id: 'w1', weightKg: 80, recordedAt: '2026-11-24T08:00:00Z' }];
+  const history = [
+    { profile: { weightKg: 81 }, recordedAt: '2026-11-23T08:00:00Z' },
+    { profile: {}, recordedAt: '2026-11-25T08:00:00Z' },
+    { profile: { weightKg: -1 }, recordedAt: '2026-11-26T08:00:00Z' },
+    { profile: { weightKg: 79 } },
+    { profile: { weightKg: 79.5 }, recordedAt: '2026-11-26T08:00:00Z' },
+  ];
+  expect(weightHistory(metrics, history).map(({ weightKg }) => weightKg)).toEqual([80, 81, 79.5]);
+  expect(weightHistory(metrics)).toEqual(metrics);
 });

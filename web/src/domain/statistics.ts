@@ -1,4 +1,4 @@
-import { NutritionState, mealNutrition } from './nutrition';
+import { BodyMetric, NutritionState, mealNutrition } from './nutrition';
 import { CompletedSet, trainingVolume, WorkoutSession } from './workout';
 
 export interface PersonalRecordMark {
@@ -18,6 +18,7 @@ export interface ExercisePersonalRecord {
 
 export interface StatsSummary {
   sessions: number;
+  startedSessions: number;
   sets: number;
   volume: number;
   streakWeeks: number;
@@ -144,6 +145,21 @@ export function personalRecords(sessions: WorkoutSession[]): ExercisePersonalRec
   return [...records.values()].sort((a, b) => a.exerciseId.localeCompare(b.exerciseId));
 }
 
+/** Weight points from both places the app has recorded them, oldest first via summarize. */
+export function weightHistory(
+  metrics: BodyMetric[],
+  history: ReadonlyArray<{ profile?: { weightKg?: number }; recordedAt?: string }> = [],
+): BodyMetric[] {
+  const saved = history.flatMap((entry, index) => {
+    const weightKg = entry.profile?.weightKg;
+    return typeof weightKg === 'number' && Number.isFinite(weightKg) && weightKg > 0
+      && typeof entry.recordedAt === 'string'
+      ? [{ id: `profile-${index}`, weightKg, recordedAt: entry.recordedAt }]
+      : [];
+  });
+  return [...metrics, ...saved];
+}
+
 export function summarize(
   sessions: WorkoutSession[],
   nutrition: NutritionState,
@@ -173,6 +189,7 @@ export function summarize(
   }), { protein: 0, carbs: 0, fat: 0 });
   return {
     sessions: completed.length,
+    startedSessions: rangedSessions.length,
     sets: completed.reduce((sum, workout) => sum + workout.sets.length, 0),
     volume: completed.reduce((sum, workout) => sum + trainingVolume(workout), 0),
     streakWeeks: streak.longest,

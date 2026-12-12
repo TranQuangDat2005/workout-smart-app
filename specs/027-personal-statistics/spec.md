@@ -28,6 +28,12 @@ Acceptance D8 P1: domain tests phủ range boundary, macro/calorie trend, weight
 
 ## Phạm vi trang Thống kê trong Dinh dưỡng
 
-- **FR-027-016** KHI người dùng mở Dinh dưỡng → Thống kê, HỆ THỐNG PHẢI hiển thị lịch sử dinh dưỡng theo ngày và tổng năng lượng, đạm, carb, chất béo trong khoảng đã chọn. Các yêu cầu hiển thị buổi tập, khối lượng, PR, streak và cân nặng trước đây không áp dụng cho trang này; Lịch sử tập vẫn truy cập từ mục Tập luyện.
+- **FR-027-016** KHI người dùng mở Dinh dưỡng → Thống kê, HỆ THỐNG PHẢI hiển thị lịch sử dinh dưỡng theo ngày và tổng năng lượng, đạm, carb, chất béo trong khoảng đã chọn. Các yêu cầu hiển thị buổi tập, khối lượng, PR, streak và cân nặng trước đây không áp dụng cho trang này; Lịch sử tập vẫn truy cập từ mục Tập luyện. Các yêu cầu đó được hiển thị ở trang Thống kê tập theo FR-027-019.
 - **FR-027-017** KHI thống kê một ngày, HỆ THỐNG PHẢI tính từ lượng thực tế đã ghi trong Thực đơn Feature 025, phản ánh chỉnh sửa và hoàn tác. NẾU ngày đó chưa có bản ghi ăn hiệu lực từ Feature 025, HỆ THỐNG PHẢI dùng các bữa đã ăn từ nhật ký dinh dưỡng cũ nếu có.
 - **FR-027-018** KHI khoảng tùy chỉnh thiếu mốc hoặc có ngày bắt đầu sau ngày kết thúc, HỆ THỐNG PHẢI hướng dẫn chọn khoảng hợp lệ trước khi hiển thị kết quả.
+
+## Trang Thống kê tập
+
+- **FR-027-019** KHI người dùng mở Tập luyện → Thống kê tập, HỆ THỐNG PHẢI hiển thị số buổi hoàn thành, số hiệp, tổng khối lượng, chuỗi tuần hiện tại và dài nhất, tỷ lệ hoàn thành, cân nặng và kỷ lục cá nhân trong khoảng đã chọn, tính theo FR-027-001 đến 015.
+- **FR-027-020** KHI người dùng chọn khoảng 7/30/90 ngày hoặc tùy chỉnh, HỆ THỐNG PHẢI lọc buổi tập và cân nặng theo ngày local inclusive; chuỗi tuần PHẢI được tính trên toàn bộ lịch sử. NẾU khoảng tùy chỉnh thiếu mốc hoặc có ngày bắt đầu sau ngày kết thúc, HỆ THỐNG PHẢI hướng dẫn chọn khoảng hợp lệ trước khi hiển thị kết quả.
+- **FR-027-021** KHI có dữ liệu cân nặng, HỆ THỐNG PHẢI lấy cân nặng từ số đo cơ thể đã ghi và từ các lần lưu hồ sơ có cân nặng.

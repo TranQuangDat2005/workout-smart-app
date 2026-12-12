@@ -2,24 +2,13 @@ import { useEffect, useState } from 'react';
 import { getConsumptionHistory025, getPeriod025 } from '../../desktop/meal025';
 import { loadNutrition } from '../../desktop/nutritionStore';
 import { MacroSummary, mealNutrition } from '../../domain/nutrition';
+import StatisticsRange from './StatisticsRange';
+import { useStatsRange } from './range';
 
-type RangePreset = 'all' | '7' | '30' | '90' | 'custom';
 type NutritionDay = MacroSummary & { date: string };
 
 const zero = { calories: 0, protein: 0, carbs: 0, fat: 0 };
 const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
-
-function isoDate(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-function presetRange(preset: Exclude<RangePreset, 'custom'>) {
-  if (preset === 'all') return { from: '0001-01-01', to: '9999-12-31' };
-  const today = new Date();
-  const from = new Date(today);
-  from.setDate(from.getDate() - Number(preset) + 1);
-  return { from: isoDate(from), to: isoDate(today) };
-}
 
 function add(left: MacroSummary, right: MacroSummary): MacroSummary {
   return {
@@ -61,12 +50,9 @@ async function loadHistory(from: string, to: string): Promise<NutritionDay[]> {
 }
 
 export default function StatisticsWorkspace() {
-  const [preset, setPreset] = useState<RangePreset>('all');
-  const [customFrom, setCustomFrom] = useState('');
-  const [customTo, setCustomTo] = useState('');
+  const range = useStatsRange();
+  const { from, to, validRange } = range;
   const [result, setResult] = useState<{ from: string; to: string; days: NutritionDay[] | null }>();
-  const { from, to } = preset === 'custom' ? { from: customFrom, to: customTo } : presetRange(preset);
-  const validRange = Boolean(from && to && from <= to);
   const current = result?.from === from && result.to === to ? result : undefined;
 
   useEffect(() => {
@@ -81,15 +67,7 @@ export default function StatisticsWorkspace() {
 
   const total = current?.days?.reduce(add, zero);
   return <div className="stats-page">
-    <header className="stats-toolbar">
-      <label className="field">Khoảng thời gian<select aria-label="Khoảng thống kê" value={preset} onChange={(event) => setPreset(event.target.value as RangePreset)}>
-        <option value="all">Toàn bộ</option><option value="7">7 ngày</option><option value="30">30 ngày</option><option value="90">90 ngày</option><option value="custom">Tùy chỉnh</option>
-      </select></label>
-      {preset === 'custom' && <div className="inline-form">
-        <label className="field">Từ ngày<input aria-label="Từ ngày thống kê" type="date" value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} /></label>
-        <label className="field">Đến ngày<input aria-label="Đến ngày thống kê" type="date" value={customTo} onChange={(event) => setCustomTo(event.target.value)} /></label>
-      </div>}
-    </header>
+    <StatisticsRange range={range} />
     {total && <section className="macro-cards" aria-label="Tổng dinh dưỡng trong khoảng đã chọn">
       <article><strong>{number.format(total.calories)} kcal</strong><span>Năng lượng đã ăn</span></article>
       <article><strong>{number.format(total.protein)} g</strong><span>Đạm đã ăn</span></article>
