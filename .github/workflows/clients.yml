@@ -85,10 +85,10 @@ jobs:
         if: matrix.platform == 'Windows'
         shell: pwsh
         run: |
-          cargo test --locked --release --manifest-path src-tauri/Cargo.toml --lib
-          if ($LASTEXITCODE) { exit 1 }
-          tauri build --ci --bundles nsis
-          if ($LASTEXITCODE) { exit 1 }
+          cargo test --locked --release --manifest-path src-tauri/Cargo.toml --lib 2>&1 | Tee-Object "$env:RUNNER_TEMP/windows.log"
+          if ($LASTEXITCODE) { Get-Content "$env:RUNNER_TEMP/windows.log" -Tail 18 | ForEach-Object { Write-Output "::error::$_" }; exit 1 }
+          tauri build --ci --bundles nsis 2>&1 | Tee-Object "$env:RUNNER_TEMP/windows.log"
+          if ($LASTEXITCODE) { Get-Content "$env:RUNNER_TEMP/windows.log" -Tail 18 | ForEach-Object { Write-Output "::error::$_" }; exit 1 }
           New-Item -ItemType Directory -Path out
           Copy-Item src-tauri/target/release/bundle/nsis/*.exe out/
           Get-ChildItem out/*.exe | ForEach-Object {
@@ -104,12 +104,16 @@ jobs:
         run: |
           set -euo pipefail
           rustup target add aarch64-linux-android armv7-linux-androideabi
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" "ndk;28.2.13676358"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;28.2.13676358"
           echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - name: Generate Android project
         if: matrix.platform == 'Android'
         run: |
-          tauri android init --ci --skip-targets-install
+          set -eo pipefail
+          if ! tauri android init --ci --skip-targets-install 2>&1 | tee "$RUNNER_TEMP/init.log"; then
+            tail -10 "$RUNNER_TEMP/init.log" | cut -c1-350 | sed "s/^/::error::/"
+            exit 1
+          fi
           node prepare-android.mjs
       - name: Build ARM64 and ARMv7 Android release
         if: matrix.platform == 'Android'
