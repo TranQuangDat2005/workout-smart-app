@@ -1,3 +1,5 @@
+import {bridge} from '../../account/replica';
+import {askDirect} from '../../account/directAI';
 import { getAccountEmail, getWebAssistant, WebAssistantProvider } from '../../account/storage';
 import { readAiKey, removeAiKey, saveAiKey } from '../../account/aiKeys';
 import './web-ai-settings.css';
@@ -61,7 +63,7 @@ export default function LlmProviderSettings({onChanged,onOpenAssistant}:{onChang
     try{saveAiKey(getAccountEmail(),service.id,inlineKeys[service.id]?.trim()??'');}
     catch(caught){setError((caught as Error).message);return;}
     finally{setInlineKeys(current=>({...current,[service.id]:''}));}
-    setError('');setNotice(`Đã lưu khóa của bạn cho ${service.name} trên trình duyệt này.`);
+    setError('');setNotice(bridge?`Đã bật ${service.name} cho phiên này.`:`Đã lưu khóa của bạn cho ${service.name} trên trình duyệt này.`);
   }
   function clearWebKey(service:WebAssistantProvider){removeAiKey(getAccountEmail(),service.id);setError('');setNotice(`Đã xóa khóa của bạn cho ${service.name}.`);}
 
@@ -81,7 +83,7 @@ export default function LlmProviderSettings({onChanged,onOpenAssistant}:{onChang
     const configured = services?.some(service=>service.configured);
     return <section className="panel llm-settings llm-browser-fallback web-ai-settings">
       <h2>Nhà cung cấp AI</h2>
-      <p>{configured ? 'Máy chủ đã cấp khóa cho một số dịch vụ. Bạn cũng có thể nhập khóa API của riêng mình.' : 'Bạn có thể dùng Trợ lý AI ngoại tuyến ngay, hoặc nhập khóa API của riêng mình để hỏi dịch vụ từ xa.'}</p>
+      <p>{bridge?'Nhập khóa cá nhân để kết nối trực tiếp. Chỉ câu hỏi bạn gửi được chuyển tới dịch vụ AI.':configured ? 'Máy chủ đã cấp khóa cho một số dịch vụ. Bạn cũng có thể nhập khóa API của riêng mình.' : 'Bạn có thể dùng Trợ lý AI ngoại tuyến ngay, hoặc nhập khóa API của riêng mình để hỏi dịch vụ từ xa.'}</p>
       {onOpenAssistant && <button type="button" className="primary" onClick={onOpenAssistant}>Mở Trợ lý AI</button>}
       {error&&<p role="alert" className="error">{error}</p>}{notice&&<p role="status" className="success">{notice}</p>}
       {services ? <>
@@ -90,17 +92,18 @@ export default function LlmProviderSettings({onChanged,onOpenAssistant}:{onChang
             // The stored key is never read back into the page: only whether it exists.
             const own=readAiKey(email,service.id).length>0;
             return <li key={service.id}>
-              <div className="web-ai-provider-status"><strong>{service.name}</strong>
-                <span>{own ? 'Đang dùng khóa của bạn trên trình duyệt này' : service.configured ? 'Đã cấp khóa' : 'Chưa cấp khóa'}</span></div>
-              {own ? <button type="button" className="secondary" onClick={()=>clearWebKey(service)}>Xóa khóa đã lưu</button>
+              <div className="web-ai-provider-status"><strong>{service.name}</strong><small>{service.model}</small>
+                <span>{own ? bridge?'Đã bật · khóa cá nhân':'Đang dùng khóa của bạn trên trình duyệt này' : service.configured ? 'Đã cấp khóa' : 'Chưa cấp khóa'}</span></div>
+              {bridge&&own&&<button type="button" className="secondary" disabled={busy} onClick={()=>{if(confirm('Gửi câu hỏi thử đến '+service.name+'? Dịch vụ có thể tính phí.'))void runAction(()=>askDirect(service.id,readAiKey(email,service.id),'Trả lời ngắn gọn: OK'),service.name+' đã phản hồi.')}}>Thử kết nối</button>}
+              {own ? <button type="button" className="secondary" onClick={()=>clearWebKey(service)}>{bridge?"Xóa khóa":"Xóa khóa đã lưu"}</button>
                 : <div className="web-ai-key-entry">
                   <label className="field">Khóa API {service.name}<input aria-label={`Khóa API ${service.name}`} type="password" autoComplete="off" spellCheck={false} maxLength={512} value={inlineKeys[service.id]??''} onChange={event=>setInlineKeys(current=>({...current,[service.id]:event.target.value}))}/></label>
-                  <button type="button" className="secondary" onClick={()=>saveWebKey(service)}>Lưu khóa</button>
+                  <button type="button" className="secondary" onClick={()=>saveWebKey(service)}>{bridge?"Bật AI":"Lưu khóa"}</button>
                 </div>}
             </li>;
           })}
         </ul>
-        <p>Khóa của bạn được lưu trong trình duyệt này cho tài khoản {email} và gửi kèm mỗi câu hỏi; máy chủ không lưu và không đồng bộ sang thiết bị khác. Khi có khóa của bạn, nó được dùng thay cho khóa do máy chủ cấp.</p>
+        {bridge ? <p>Khóa cá nhân chỉ nằm trong bộ nhớ đến khi bạn đóng hoặc tải lại ứng dụng. Chọn dịch vụ trong Trợ lý AI. Khi không có mạng, bạn vẫn dùng được các lệnh ngoại tuyến.</p> : <p>Khóa của bạn được lưu trong trình duyệt này cho tài khoản {email} và gửi kèm mỗi câu hỏi; máy chủ không lưu và không đồng bộ sang thiết bị khác. Khi có khóa của bạn, nó được dùng thay cho khóa do máy chủ cấp.</p>}
       </> : <p>Cấu hình nhà cung cấp cá nhân chỉ khả dụng trong ứng dụng desktop.</p>}
     </section>;
   }

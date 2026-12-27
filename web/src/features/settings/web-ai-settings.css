@@ -23,3 +23,11 @@
 .web-ai-key-entry { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: end; gap: var(--space-8); min-width: 0; }
 .web-ai-key-entry .field { flex: 1 1 220px; }
 .web-ai-key-entry button { min-height: 44px; }
+
+.web-ai-provider-status small {color:var(--text-muted);overflow-wrap:anywhere}
+.web-ai-providers li:focus-within {border-color:var(--green)}
+.web-ai-providers li {background:linear-gradient(120deg,#19241f,#171b19 62%);padding:18px}
+.web-ai-provider-status strong {font-size:17px}
+.web-ai-provider-status span {font-size:13px}
+.web-ai-key-entry input {max-width:100%;font-size:16px}
+@media(min-width:1120px){.web-ai-providers{grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:16px}}

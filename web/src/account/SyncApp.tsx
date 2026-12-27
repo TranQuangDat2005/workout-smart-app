@@ -1,3 +1,4 @@
+import SyncIdentity from './SyncIdentity';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import App from '../App';
 import { attachAccount, request, type AccountState } from './storage';
@@ -266,88 +267,92 @@ export default function SyncApp() {
   const saved = local.current;
   if (auth || !saved)
     return (
-      <main className="local-page">
-        <section className="local-card sync-login">
-          <p className="eyebrow">WorkoutSmart Sync</p>
-          <h1>{register ? 'Tạo tài khoản' : 'Kết nối với web'}</h1>
-          <p>Bản ngoại tuyến được lưu trên thiết bị này. Chỉ dùng trên máy riêng.</p>
-          <form onSubmit={signIn}>
-            {bridge && (
+      <main className="sync-entry">
+        <div className="sync-shell">
+          <SyncIdentity />
+          <section className="local-card sync-login">
+            <p className="eyebrow">ĐỒNG BỘ THIẾT BỊ</p>
+            <h1>{register ? 'Tạo tài khoản' : 'Kết nối với web'}</h1>
+            <p>Dùng tài khoản web hoặc bắt đầu ngay trên thiết bị này.</p>
+            <form onSubmit={signIn}>
+              {bridge && (
+                <label>
+                  Máy chủ HTTPS
+                  <input
+                    name="origin"
+                    type="url"
+                    required
+                    placeholder="https://fit.example.com"
+                    defaultValue={saved?.origin}
+                    readOnly={!!saved?.origin}
+                  />
+                </label>
+              )}
               <label>
-                Máy chủ HTTPS
+                Email
                 <input
-                  name="origin"
-                  type="url"
+                  name="email"
+                  type="email"
                   required
-                  placeholder="https://fit.example.com"
-                  defaultValue={saved?.origin}
-                  readOnly={!!saved?.origin}
+                  defaultValue={saved?.account.email}
+                  readOnly={!!saved?.account.email}
                 />
               </label>
-            )}
-            <label>
-              Email
-              <input
-                name="email"
-                type="email"
-                required
-                defaultValue={saved?.account.email}
-                readOnly={!!saved?.account.email}
-              />
-            </label>
-            <label>
-              Mật khẩu
-              <input
-                name="password"
-                type="password"
-                autoComplete={register ? 'new-password' : 'current-password'}
-                required
-                minLength={register ? 12 : 1}
-              />
-            </label>
-            <button className="primary" disabled={waiting}>
-              {register ? 'Đăng ký' : 'Đăng nhập'}
-            </button>
-          </form>
-          {!saved?.account.email && (
-            <button className="secondary" onClick={() => setRegister(!register)}>
-              {register ? 'Đã có tài khoản' : 'Tạo tài khoản'}
-            </button>
-          )}
-          {saved ? (
-            <button className="secondary" onClick={() => setAuth(false)}>
-              Tiếp tục ngoại tuyến
-            </button>
-          ) : (
-            bridge && (
-              <button
-                className="secondary"
-                disabled={waiting}
-                onClick={() =>
-                  void change(() =>
-                    persist({
-                      origin: '',
-                      account: { email: '', version: 0, documents: {} },
-                      base: {},
-                    }),
-                  )
-                }
-              >
-                Dùng offline trước
+              <label>
+                Mật khẩu
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete={register ? 'new-password' : 'current-password'}
+                  required
+                  minLength={register ? 12 : 1}
+                />
+              </label>
+              <button className="primary" disabled={waiting}>
+                {register ? 'Đăng ký' : 'Đăng nhập'}
               </button>
-            )
-          )}
-          <button className="secondary" onClick={clear}>
-            {bridge ? 'Xóa bản trên máy' : 'Thoát chế độ offline'}
-          </button>
-          <p role="status">{status}</p>
-        </section>
+            </form>
+            {!saved?.account.email && (
+              <button className="sync-link" onClick={() => setRegister(!register)}>
+                {register ? 'Đã có tài khoản' : 'Tạo tài khoản'}
+              </button>
+            )}
+            {saved ? (
+              <button className="secondary" onClick={() => setAuth(false)}>
+                Tiếp tục ngoại tuyến
+              </button>
+            ) : (
+              bridge && (
+                <button
+                  className="secondary"
+                  disabled={waiting}
+                  onClick={() =>
+                    void change(() =>
+                      persist({
+                        origin: '',
+                        account: { email: '', version: 0, documents: {} },
+                        base: {},
+                      }),
+                    )
+                  }
+                >
+                  Dùng offline trước
+                </button>
+              )
+            )}
+            {(saved || !bridge) && (
+              <button className="sync-link remove-copy" onClick={clear}>
+                {bridge ? 'Xóa bản trên máy' : 'Thoát chế độ offline'}
+              </button>
+            )}
+            <p role="status">{status}</p>
+          </section>
+        </div>
       </main>
     );
   return (
     <>
       <header className="web-account sync-bar">
-        <span>{saved.account.email || 'Hồ sơ cục bộ'}</span>
         <span role="status">{status}</span>
         {reload ? (
           <button className="primary" onClick={() => location.reload()}>
@@ -358,12 +363,25 @@ export default function SyncApp() {
             Đồng bộ
           </button>
         ) : null}
-        <button className="secondary" onClick={() => setAuth(true)}>
-          {saved.account.email ? 'Đăng nhập lại' : 'Kết nối web'}
-        </button>
-        <button className="secondary" onClick={clear}>
-          Xóa bản trên máy
-        </button>
+        {!saved.account.email && (
+          <button className="secondary" onClick={() => setAuth(true)}>
+            Kết nối web
+          </button>
+        )}
+        <details className="sync-more">
+          <summary aria-label="Quản lý thiết bị">•••</summary>
+          <div>
+            <span>{saved.account.email || 'Hồ sơ trên máy'}</span>
+            {saved.account.email && (
+              <button className="secondary" onClick={() => setAuth(true)}>
+                Đăng nhập lại
+              </button>
+            )}
+            <button className="secondary" onClick={clear}>
+              Xóa bản trên máy
+            </button>
+          </div>
+        </details>
         {conflict && (
           <section role="alert">
             <p>Chọn bản giữ lại cho các mục sau. Bản còn lại của các mục này sẽ bị thay thế.</p>

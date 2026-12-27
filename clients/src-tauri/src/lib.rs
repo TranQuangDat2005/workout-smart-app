@@ -1,3 +1,4 @@
+mod ai;
 use reqwest::{header, Client, Url};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
@@ -154,7 +155,7 @@ pub fn run() {
             .timeout(Duration::from_secs(25)).build()?;
         app.manage(Store(Mutex::new(db),client));
         Ok(())
-    }).invoke_handler(tauri::generate_handler![load_snapshot,save_snapshot,account_request])
+    }).invoke_handler(tauri::generate_handler![load_snapshot,save_snapshot,account_request,ai::ask_provider])
         .run(tauri::generate_context!()).expect("WorkoutSmart Sync");
 }
 

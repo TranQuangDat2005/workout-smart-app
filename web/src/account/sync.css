@@ -1,43 +1,258 @@
+.sync-entry {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 4vw, 60px);
+  background: radial-gradient(ellipse at 24% 48%, #10372c70, transparent 59%), #0c100f;
+}
+.sync-shell {
+  display: grid;
+  grid-template-columns: 1fr 1.06fr;
+  max-width: 980px;
+  width: 100%;
+  border: 1px solid #30433c;
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: 0 36px 100px #0006;
+}
+.sync-brand {
+  padding: 42px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: radial-gradient(circle at 60% 45%, #14503f, #0d261f 74%);
+  gap: 24px;
+  min-width: 0;
+}
+.sync-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 22px;
+  letter-spacing: -1px;
+  font-weight: 750;
+}
+.sync-wordmark svg {
+  color: #26e7a5;
+}
+.sync-tracks {
+  width: 100%;
+  max-height: 330px;
+  overflow: visible;
+  filter: drop-shadow(0 0 18px #00ffaa36);
+}
+.sync-claim strong {
+  font-size: clamp(24px, 2.3vw, 34px);
+  font-weight: 650;
+  letter-spacing: -1px;
+}
+.sync-claim p {
+  font-size: 15px;
+  line-height: 1.6;
+  margin-top: 12px;
+  max-width: 34ch;
+  color: #b4d3c7;
+}
+.sync-shell .sync-login {
+  background: #151a19;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: clamp(26px, 4vw, 54px);
+  align-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+.sync-login .eyebrow {
+  color: var(--green);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+.sync-login h1 {
+  font-weight: 650;
+  font-size: clamp(28px, 3vw, 38px);
+  letter-spacing: -1.2px;
+}
+.sync-login p {
+  color: #adbbb6;
+  line-height: 1.55;
+  font-size: 14px;
+}
 .sync-login form,
 .sync-login label {
   display: grid;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
+}
+.sync-login label {
+  font-size: 13px;
+  color: #d5e0db;
+  font-weight: 550;
 }
 .sync-login form {
-  margin-block: 18px;
+  margin-block: 10px 0;
+  gap: 15px;
 }
 .sync-login input {
   min-width: 0;
   width: 100%;
   font-size: 16px;
+  background: #0e1312;
+  border: 1px solid #34423c;
+  padding: 13px;
 }
-.sync-login button {
-  margin: 4px 4px 0 0;
+.sync-login input:focus {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.sync-login button,
+.sync-login > .secondary {
+  min-height: 46px;
+  justify-self: stretch;
+  width: 100%;
+  border-radius: 12px;
+}
+.sync-login .primary {
+  margin-top: 6px;
+}
+.sync-link {
+  border: 0;
+  background: none;
+  color: #6ce8bb;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.sync-link:hover {
+  text-decoration: underline;
+}
+.sync-login .remove-copy {
+  color: #bbb;
+  font-size: 13px;
+}
+.sync-login p[role='status']:empty {
+  display: none;
+}
+.sync-login p[role='status'] {
+  color: #ffd58e;
 }
 .sync-bar {
   justify-content: flex-start;
-  padding-top: max(10px, env(safe-area-inset-top));
+  padding: 8px 18px;
+  padding-top: max(8px, env(safe-area-inset-top));
   overflow-wrap: anywhere;
+  background: #111b18;
+  border-bottom: 1px solid #263b35;
+  gap: 12px;
 }
 .sync-bar section {
   width: 100%;
   border-top: 1px solid var(--border-dark);
+  padding-block: 14px;
 }
 .sync-bar button {
-  min-height: 42px;
+  min-height: 38px;
+  font-size: 13px;
 }
 .sync-bar [role='status'] {
-  flex: 1 1 160px;
+  flex: 1 1 120px;
+  color: #c3d8cf;
 }
-@media (max-width: 600px) {
+.sync-bar [role='status']::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: #54e5b0;
+  margin-right: 9px;
+}
+.sync-more {
+  position: relative;
+}
+.sync-more summary {
+  list-style: none;
+  cursor: pointer;
+  letter-spacing: 2px;
+  padding: 10px;
+  font-weight: bold;
+}
+.sync-more > div {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 100;
+  background: #1b2421;
+  min-width: 224px;
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid #44514c;
+  display: grid;
+  gap: 10px;
+  box-shadow: 0 16px 34px #0009;
+}
+.sync-more span {
+  font-size: 13px;
+  padding: 4px;
+}
+.sync-more button:last-child {
+  color: #ffbcb1;
+}
+@media (max-width: 720px) {
+  .sync-entry {
+    display: block;
+    padding: 0;
+    background: #151a19;
+  }
+  .sync-shell {
+    display: block;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .sync-brand {
+    position: relative;
+    overflow: hidden;
+    padding: calc(22px + env(safe-area-inset-top)) 24px 24px;
+    gap: 14px;
+  }
+  .sync-tracks {
+    position: absolute;
+    width: 180px;
+    height: 148px;
+    right: -48px;
+    top: -16px;
+    opacity: 0.55;
+  }
+  .sync-wordmark {
+    font-size: 20px;
+  }
+  .sync-wordmark svg {
+    width: 32px;
+  }
+  .sync-claim strong {
+    font-size: 15px;
+    font-weight: 500;
+    color: #b7d5c8;
+    letter-spacing: 0;
+  }
+  .sync-claim p {
+    display: none;
+  }
+  .sync-shell .sync-login {
+    padding: 24px clamp(20px, 6vw, 38px) calc(24px + env(safe-area-inset-bottom));
+    gap: 10px;
+  }
   .sync-bar {
     gap: 6px;
-    padding-inline: 10px;
+    padding-inline: 12px;
   }
   .sync-bar span {
-    font-size: 0.8rem;
+    font-size: 12px;
   }
   .sync-bar button {
-    font-size: 0.8rem;
+    font-size: 13px;
+    min-height: 42px;
   }
 }

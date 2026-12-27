@@ -115,6 +115,10 @@ jobs:
             exit 1
           fi
           node prepare-android.mjs
+          # Gradle invokes "node tauri" from src-tauri when the CLI is installed globally.
+          cli="$(npm root -g)/@tauri-apps/cli/tauri.js"
+          test -f "$cli"
+          ln -s "$cli" src-tauri/tauri
       - name: Build ARM64 and ARMv7 Android release
         if: matrix.platform == 'Android'
         run: |
