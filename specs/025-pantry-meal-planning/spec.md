@@ -2,7 +2,7 @@
 
 | Version | Status | Updated | Use case | Related |
 | --- | --- | --- | --- | --- |
-| 2.5.8 | **UX REVIEW — DEV SERVER** | 2026-11-23 | UC-31 | UC-30, Feature 024 |
+| 2.5.9 | **UX REVIEW — DEV SERVER** | 2026-12-12 | UC-31 | UC-30, Feature 024 |
 
 ## Mục tiêu và phạm vi
 
@@ -163,3 +163,4 @@ Gate A phải xác minh authoritative writes, document/projection/outbox boundar
 Gate A→E nền tảng đã PASS theo `tasks.md` và `gate-e-report.md`. Đợt UX remediation 2.2.0 đang thực hiện; chưa build production, commit, push hoặc deploy.
 
 - **FR-025-UI-036** — KHI người dùng mở Nhập từ CSV hoặc Excel tại Dữ liệu thực phẩm, hệ thống PHẢI cho tải tệp CSV mẫu UTF-8 có đúng tiêu đề importer và có dòng minh họa. UI PHẢI hướng dẫn thay số minh họa bằng dữ liệu người dùng đã kiểm tra.
+- **FR-025-UI-037** — KHI file nhập thực phẩm có quá 10.000 dòng dữ liệu, THÌ hệ thống PHẢI báo người dùng tách file; file có từ 10.000 dòng dữ liệu trở xuống KHÔNG ĐƯỢC bị báo quá giới hạn.

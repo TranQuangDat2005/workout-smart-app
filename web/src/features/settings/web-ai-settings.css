@@ -17,3 +17,9 @@
 
 .web-ai-providers span { color: var(--text-secondary); }
 .web-ai-settings > button { justify-self: start; }
+
+.web-ai-provider-status { display: grid; flex: 1 1 200px; gap: var(--space-4); min-width: 0; }
+.web-ai-provider-status strong { overflow-wrap: anywhere; }
+.web-ai-key-entry { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: end; gap: var(--space-8); min-width: 0; }
+.web-ai-key-entry .field { flex: 1 1 220px; }
+.web-ai-key-entry button { min-height: 44px; }

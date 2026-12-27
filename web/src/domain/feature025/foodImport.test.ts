@@ -44,3 +44,15 @@ test('requires the expected header', () => {
   expect(parseFoodImportRows([['Tên', 'Khối lượng']]).rows).toEqual([]);
   expect(parseFoodImportRows([['Tên', 'Khối lượng']]).issues[0]?.message).toContain('Không tìm thấy');
 });
+
+test('warns only when the file carries more than 10.000 data rows', () => {
+  const header = ['Tên Món', 'Gram/ml', 'Protein', 'Carb', 'Fat', 'Calo'];
+  const dataRows = (count: number) => Array.from({ length: count }, (_, index) => [`Món ${index}`, 100, 2, 20, 1, 120]);
+  const atLimit = parseFoodImportRows([header, ...dataRows(10_000)]);
+  expect(atLimit.rows).toHaveLength(10_000);
+  expect(atLimit.issues.some((issue) => issue.message.includes('quá'))).toBe(false);
+  const overLimit = parseFoodImportRows([header, ...dataRows(10_001)]);
+  // The cap and the warning stay in step: exactly the first 10.000 rows are kept.
+  expect(overLimit.rows).toHaveLength(10_000);
+  expect(overLimit.issues).toEqual([{ message: 'File có quá 10.000 dòng dữ liệu; hãy chia thành nhiều file nhỏ.' }]);
+});

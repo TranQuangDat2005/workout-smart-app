@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {mkdtempSync, rmSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -194,4 +194,53 @@ test('passwords use the current scrypt cost and 2.5.3 hashes upgrade at login', 
   assert.equal(await login(email,password),401);
   reader.prepare("UPDATE account SET hash='not a hash' WHERE email=?").run(email);
   assert.equal(await login(email,password),401);
+});
+
+test('a key sent by the browser is used once, wins over the server key and is never kept or echoed', async t => {
+  const folder = mkdtempSync(join(tmpdir(),'workoutsmart-browser-keys-'));
+  const filename = join(folder,'accounts.sqlite');
+  const own = 'browser-own-key-for-groq';
+  const serverKey = 'server-key-owned-by-operator';
+  const sent = [];
+  let api, server;
+  t.after(async()=>{
+    if (server) await new Promise(resolve=>server.close(resolve));
+    api?.close();
+    rmSync(folder,{recursive:true,force:true});
+  });
+  api = accountApi(filename,{assistantOptions:{keys:{groq:serverKey},transport:async(url,options)=>{
+    sent.push(options.headers.Authorization);
+    return sent.length === 2 ? new Response('denied',{status:401}) : Response.json({choices:[{message:{content:'Mở mục Lịch tập.'}}]});
+  }}});
+  server = createServer(api.handle);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/account/';
+  const email = 'keys@example.test';
+  const registered = await fetch(base+'register',{method:'POST',
+    headers:{'Content-Type':'application/json','X-Workout-Request':'1'},
+    body:JSON.stringify({email,password:'a password for the key owner'})});
+  const cookie = registered.headers.get('set-cookie').split(';')[0];
+  const ask = extra => fetch(base+'assistant',{method:'POST',
+    headers:{cookie,'Content-Type':'application/json','X-Workout-Request':'1'},
+    body:JSON.stringify({email,providerId:'groq',prompt:'Cách mở lịch tập?',...extra})});
+
+  // The user's own key replaces the operator key for this request.
+  assert.equal((await ask({apiKey:own})).status,200);
+  assert.equal(sent.at(-1),'Bearer '+own);
+  // A rejected key is reported without echoing it.
+  const denied = await ask({apiKey:own});
+  assert.equal(denied.status,502);
+  const text = await denied.text();
+  assert.ok(text.includes('từ chối khóa API') && !text.includes(own),text);
+  // Without a browser key the operator key still serves the request.
+  assert.equal((await ask({})).status,200);
+  assert.equal(sent.at(-1),'Bearer '+serverKey);
+  // Keys that could break HTTP headers never reach the provider.
+  for (const invalid of ['short','has space in it','tab\tkey','line\nbreak here','únicode-key-value']) {
+    assert.equal((await ask({apiKey:invalid})).status,400,invalid);
+  }
+  assert.equal(sent.length,3);
+  // Neither key is ever written to the database or its write-ahead log.
+  const stored = [filename,filename+'-wal',filename+'-shm'].filter(existsSync).map(path=>readFileSync(path));
+  assert.ok(stored.length > 0 && stored.every(buffer=>!buffer.includes(own) && !buffer.includes(serverKey)));
 });

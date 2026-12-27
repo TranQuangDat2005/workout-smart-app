@@ -1,4 +1,5 @@
-import { getWebAssistant } from '../../account/storage';
+import { getAccountEmail, getWebAssistant, WebAssistantProvider } from '../../account/storage';
+import { readAiKey, removeAiKey, saveAiKey } from '../../account/aiKeys';
 import './web-ai-settings.css';
 import MaterialIcon from '../../components/MaterialIcon';
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useState } from 'react';
@@ -56,6 +57,13 @@ export default function LlmProviderSettings({onChanged,onOpenAssistant}:{onChang
   async function runAction(run:()=>Promise<unknown>,message:string){setBusy(true);clearMessages();try{await run();await reload();setNotice(message);onChanged?.();return true;}catch(caught){setError((caught as Error).message);return false;}finally{setBusy(false);}}
   async function saveInlineKey(provider:LlmProvider){const key=inlineKeys[provider.id]?.trim()??'';if(key.length<8){setError('API key phải có ít nhất 8 ký tự.');return;}try{await runAction(()=>setLlmCredential(provider.id,key),`Đã lưu API key cho ${provider.name}.`);}finally{setInlineKeys(current=>({...current,[provider.id]:''}));}}
   function confirmInlineKey(event:KeyboardEvent<HTMLInputElement>,provider:LlmProvider){if(event.key==='Enter'){event.preventDefault();void saveInlineKey(provider);}}
+  function saveWebKey(service:WebAssistantProvider){
+    try{saveAiKey(getAccountEmail(),service.id,inlineKeys[service.id]?.trim()??'');}
+    catch(caught){setError((caught as Error).message);return;}
+    finally{setInlineKeys(current=>({...current,[service.id]:''}));}
+    setError('');setNotice(`Đã lưu khóa của bạn cho ${service.name} trên trình duyệt này.`);
+  }
+  function clearWebKey(service:WebAssistantProvider){removeAiKey(getAccountEmail(),service.id);setError('');setNotice(`Đã xóa khóa của bạn cho ${service.name}.`);}
 
   async function saveProvider(event:FormEvent){
     event.preventDefault();if(!editing)return;const validation=validateDraft(editing);if(validation){setError(validation);return;}
@@ -69,18 +77,30 @@ export default function LlmProviderSettings({onChanged,onOpenAssistant}:{onChang
 
   if(!native) {
     const services = getWebAssistant()?.providers;
+    const email = getAccountEmail();
     const configured = services?.some(service=>service.configured);
     return <section className="panel llm-settings llm-browser-fallback web-ai-settings">
       <h2>Nhà cung cấp AI</h2>
-      <p>{configured ? 'Mở Trợ lý AI và chọn dịch vụ ở mục Chế độ trả lời.' : 'Bạn có thể dùng Trợ lý AI ngoại tuyến ngay.'}</p>
+      <p>{configured ? 'Máy chủ đã cấp khóa cho một số dịch vụ. Bạn cũng có thể nhập khóa API của riêng mình.' : 'Bạn có thể dùng Trợ lý AI ngoại tuyến ngay, hoặc nhập khóa API của riêng mình để hỏi dịch vụ từ xa.'}</p>
       {onOpenAssistant && <button type="button" className="primary" onClick={onOpenAssistant}>Mở Trợ lý AI</button>}
+      {error&&<p role="alert" className="error">{error}</p>}{notice&&<p role="status" className="success">{notice}</p>}
       {services ? <>
         <ul className="web-ai-providers" aria-label="Trạng thái nhà cung cấp">
-          {services.map(service=><li key={service.id}><strong>{service.name}</strong>
-            <span>{service.configured ? 'Đã cấp khóa' : 'Chưa cấp khóa'}</span>
-          </li>)}
+          {services.map(service=>{
+            // The stored key is never read back into the page: only whether it exists.
+            const own=readAiKey(email,service.id).length>0;
+            return <li key={service.id}>
+              <div className="web-ai-provider-status"><strong>{service.name}</strong>
+                <span>{own ? 'Đang dùng khóa của bạn trên trình duyệt này' : service.configured ? 'Đã cấp khóa' : 'Chưa cấp khóa'}</span></div>
+              {own ? <button type="button" className="secondary" onClick={()=>clearWebKey(service)}>Xóa khóa đã lưu</button>
+                : <div className="web-ai-key-entry">
+                  <label className="field">Khóa API {service.name}<input aria-label={`Khóa API ${service.name}`} type="password" autoComplete="off" spellCheck={false} maxLength={512} value={inlineKeys[service.id]??''} onChange={event=>setInlineKeys(current=>({...current,[service.id]:event.target.value}))}/></label>
+                  <button type="button" className="secondary" onClick={()=>saveWebKey(service)}>Lưu khóa</button>
+                </div>}
+            </li>;
+          })}
         </ul>
-        <p>Quản trị viên máy chủ quản lý khóa API.</p>
+        <p>Khóa của bạn được lưu trong trình duyệt này cho tài khoản {email} và gửi kèm mỗi câu hỏi; máy chủ không lưu và không đồng bộ sang thiết bị khác. Khi có khóa của bạn, nó được dùng thay cho khóa do máy chủ cấp.</p>
       </> : <p>Cấu hình nhà cung cấp cá nhân chỉ khả dụng trong ứng dụng desktop.</p>}
     </section>;
   }

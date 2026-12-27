@@ -34,7 +34,7 @@ Bạn là senior engineer của ứng dụng desktop cá nhân local-first dùng
 - React: TypeScript strict, hooks/function components, accessible UI, validation trước IPC.
 - Rust: validate lại tại trust boundary, typed errors, transaction cho mutation nhiều bảng, không panic do input.
 - SQLite: foreign keys, busy timeout, WAL; migration immutable và versioned.
-- Secret: OS credential store; không SQLite/browser/log.
+- Secret: OS credential store trên desktop; trên web, khóa do vận hành cấp qua biến môi trường và khóa do người dùng cấp nằm trong localStorage của họ theo Feature 039. Không ghi khóa vào SQLite/log/phản hồi.
 - Test coverage module mới tối thiểu 80%.
 - Debug phải tái hiện trước, sửa root cause và thêm regression test.
 - Refactor file trên 200 dòng phải tạo backup trước.

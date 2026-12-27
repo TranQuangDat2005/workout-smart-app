@@ -1,5 +1,5 @@
 import MaterialIcon from '../../components/MaterialIcon';
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   archiveAssistantThread, AssistantThread, cancelRemoteAssistant, confirmNativeProposal,
   createAssistantThread, deleteAssistantThread, isNativeAssistant, listAssistantThreads,
@@ -9,7 +9,8 @@ import {
 import { getProfile, ProfileInput, saveProfile } from '../../desktop/profile';
 import { answerLocally, AssistantReply } from '../../domain/assistant';
 import { Exercise } from '../../domain/schedule';
-import { askWebAssistant, getWebAssistant } from '../../account/storage';
+import { askWebAssistant, getWebAssistantProviders } from '../../account/storage';
+import { aiKeyVersion, subscribeAiKeys } from '../../account/aiKeys';
 
 interface Message { role:'user'|'assistant'; content:string; source?:string }
 
@@ -18,9 +19,10 @@ export default function AssistantPanel({profile,onProfileSaved,onClose,onOpenSet
   const [providerId,setProviderId]=useState(''); const [modelId,setModelId]=useState(''); const [prompt,setPrompt]=useState(''); const [messages,setMessages]=useState<Message[]>([]);
   const [reply,setReply]=useState<AssistantReply>(); const [nativeProposal,setNativeProposal]=useState<NativeProposal>(); const [busy,setBusy]=useState(false); const [cancellationId,setCancellationId]=useState<string>(); const [error,setError]=useState(''); const [applied,setApplied]=useState(false);
   const [planDraft,setPlanDraft]=useState<string[]>([]);
-  const webAssistant = native ? undefined : getWebAssistant();
+  // Re-read providers when the user saves or removes a key in Settings.
+  useSyncExternalStore(subscribeAiKeys,aiKeyVersion);
   const [webProviderId,setWebProviderId] = useState('');
-  const webProviders = webAssistant?.providers?.filter(provider=>provider.configured) ?? [];
+  const webProviders = native ? [] : getWebAssistantProviders();
   const remoteWeb = webProviders.find(provider=>provider.id===webProviderId);
   const messagesRef = useRef<HTMLDivElement>(null);
   useEffect(()=>{

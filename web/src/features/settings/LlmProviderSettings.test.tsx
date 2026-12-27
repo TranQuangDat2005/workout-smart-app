@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { attachAccount } from '../../account/storage';
 import LlmProviderSettings from './LlmProviderSettings';
 
 type Call={command:string;args?:unknown};
@@ -22,9 +23,9 @@ function nativeMock(initial:unknown[]=[]){
   return calls;
 }
 
-afterEach(()=>{delete (window as Window&{__TAURI__?:unknown}).__TAURI__;localStorage.clear();jest.restoreAllMocks();});
+afterEach(()=>{delete (window as Window&{__TAURI__?:unknown}).__TAURI__;attachAccount(undefined);localStorage.clear();jest.restoreAllMocks();});
 
-test('browser mode exposes no secret input',()=>{
+test('browser mode without account state explains the desktop-only fallback',()=>{
   render(<LlmProviderSettings/>);
   expect(screen.getByText(/chỉ khả dụng trong ứng dụng desktop/i)).toBeInTheDocument();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -69,4 +70,42 @@ test('keeps configuration context and reports frontend validation errors',async(
   expect(screen.getByRole('alert')).toHaveTextContent('Tên provider không được để trống');
   expect(screen.getByRole('button',{name:'Quay lại LLM Providers'})).toBeInTheDocument();
   expect(screen.getByLabelText('Tên provider')).toHaveValue(' ');
+});
+
+const webServices = {providers:[
+  {id:'groq',name:'Groq',model:'openai/gpt-oss-20b',configured:false},
+  {id:'openai',name:'OpenAI',model:'gpt-5-mini',configured:true},
+]};
+const providerItem = (name:string) => within(within(screen.getByRole('list',{name:'Trạng thái nhà cung cấp'})).getByText(name).closest('li')!);
+
+test('browser mode keeps a user key in this browser, write-only and per account',async()=>{
+  attachAccount({email:'owner@example.test',version:0,documents:{},assistant:webServices});
+  render(<LlmProviderSettings/>);
+  expect(screen.getByText('Đã cấp khóa')).toBeInTheDocument();
+  const input=providerItem('Groq').getByLabelText('Khóa API Groq');
+  expect(input).toHaveAttribute('type','password');
+  fireEvent.change(input,{target:{value:'user-secret-key-for-groq'}});
+  fireEvent.click(providerItem('Groq').getByRole('button',{name:'Lưu khóa'}));
+  await screen.findByText('Đã lưu khóa của bạn cho Groq trên trình duyệt này.');
+  expect(screen.getByText('Đang dùng khóa của bạn trên trình duyệt này')).toBeInTheDocument();
+  // Write-only: the key is stored for this account only, never rendered, and the input is gone.
+  expect(localStorage.getItem('workoutsmart.web.ai-key.v1:owner@example.test:groq')).toBe('user-secret-key-for-groq');
+  expect(localStorage.length).toBe(1);
+  expect(document.body.textContent).not.toContain('user-secret-key-for-groq');
+  expect(screen.queryByLabelText('Khóa API Groq')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Khóa API OpenAI')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Xóa khóa đã lưu'}));
+  await screen.findByText('Đã xóa khóa của bạn cho Groq.');
+  expect(localStorage.length).toBe(0);
+  expect(screen.getByText('Chưa cấp khóa')).toBeInTheDocument();
+  expect(screen.getByLabelText('Khóa API Groq')).toBeInTheDocument();
+});
+
+test('browser mode rejects a malformed key before it reaches storage',()=>{
+  attachAccount({email:'owner@example.test',version:0,documents:{},assistant:webServices});
+  render(<LlmProviderSettings/>);
+  fireEvent.change(screen.getByLabelText('Khóa API Groq'),{target:{value:'has spaces inside'}});
+  fireEvent.click(providerItem('Groq').getByRole('button',{name:'Lưu khóa'}));
+  expect(screen.getByRole('alert')).toHaveTextContent('Khóa API phải có 8 đến 512 ký tự và không chứa khoảng trắng.');
+  expect(localStorage.length).toBe(0);
 });

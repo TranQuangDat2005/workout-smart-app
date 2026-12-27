@@ -1,8 +1,8 @@
 # WorkoutSmartApp V2 Constitution
 
-**Version:** 4.0.1
+**Version:** 4.1.0
 **Ratified:** 2026-08-17
-**Last amended:** 2026-11-22
+**Last amended:** 2026-12-12
 **Status:** Active
 
 Version 4.0.0 là major amendment thay runtime V1 Web/API/PostgreSQL bằng desktop local-first. Bản v3.0.0 được backup tại `docs/backups/gate-b-2026-11-21/constitution.v3.0.0.md`.
@@ -99,3 +99,13 @@ Thay đổi constitution cần owner decision, impact report và semantic versio
 ## Amendment 2026-12-08 — Web nhiều tài khoản
 
 ADR 0005 mở rộng phạm vi với bản web React nhiều tài khoản và API Node/SQLite. Xác thực và phân quyền sở hữu phía máy chủ là bắt buộc. Ràng buộc một profile local và cấm account chỉ áp dụng cho desktop.
+
+## Amendment 2026-12-12 — Khóa AI do người dùng cấp trên web
+
+Theo quyết định của chủ sản phẩm, bản web cho phép mỗi người dùng nhập khóa API của riêng mình trong Cài đặt. Khóa được giữ trong localStorage của trình duyệt theo đúng tài khoản và gửi kèm mỗi yêu cầu; máy chủ chỉ dùng khóa đó cho đúng yêu cầu mà không lưu ở trạng thái nghỉ.
+
+Impact report:
+
+- Đổi: ràng buộc "không lưu secret trong trình duyệt" có một ngoại lệ có chủ ý cho khóa provider do chính người dùng cấp trên web (Feature 039).
+- Giữ nguyên: desktop tiếp tục dùng OS credential store; khóa do vận hành cấp qua biến môi trường; không ghi khóa vào SQLite, log hoặc phản hồi; hạn mức, endpoint cố định và kiểm tra phiên.
+- Rủi ro đã chấp nhận: khóa nằm ở dạng plaintext trong trình duyệt của người dùng nên script cùng origin và người dùng chung máy có thể đọc; khóa đi qua mạng cùng mỗi yêu cầu nên ngoài máy chủ cục bộ bắt buộc HTTPS; khóa mất khi xóa dữ liệu trình duyệt và không theo tài khoản sang thiết bị khác.

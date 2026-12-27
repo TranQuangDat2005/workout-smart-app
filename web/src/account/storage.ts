@@ -1,3 +1,4 @@
+import { readAiKey } from './aiKeys';
 export interface WebAssistantProvider {
   id: string;
   name: string;
@@ -29,13 +30,24 @@ export async function request<T>(route: string, data?: unknown): Promise<T> {
   return payload as T;
 }
 
-export function attachAccount(state: AccountState) { current = state; }
+export function attachAccount(state: AccountState | undefined) { current = state; }
 export function getWebAssistant() { return current?.assistant; }
-export function askWebAssistant(providerId: string, prompt: string) {
-  if (!current?.assistant?.providers?.some(provider=>provider.id===providerId && provider.configured)) {
-    throw new Error('Nhà cung cấp chưa được cấu hình. Hãy đổi chế độ.');
+export function getAccountEmail() { return current?.email ?? ''; }
+// A provider is usable when the server holds a key or this browser holds the user's own.
+export function getWebAssistantProviders(): Array<WebAssistantProvider & { ownKey: boolean }> {
+  const email = getAccountEmail();
+  return (current?.assistant?.providers ?? [])
+    .map(provider => ({...provider, ownKey: readAiKey(email, provider.id).length > 0}))
+    .filter(provider => provider.configured || provider.ownKey);
+}
+export async function askWebAssistant(providerId: string, prompt: string) {
+  const provider = current && getWebAssistantProviders().find(item => item.id === providerId);
+  if (!current || !provider) {
+    throw new Error('Nhà cung cấp chưa được cấu hình. Hãy nhập khóa trong Cài đặt hoặc đổi chế độ.');
   }
-  return request<{text:string}>('assistant',{email:current.email,providerId,prompt});
+  return request<{text:string}>('assistant',{
+    email:current.email,providerId,prompt,apiKey:readAiKey(current.email,providerId) || undefined,
+  });
 }
 export function readItem(key: string) {
   return current ? current.documents[key] ?? null : localStorage.getItem(key);

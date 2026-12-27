@@ -111,7 +111,7 @@ export function accountApi(filename, { secure = true, assistantOptions, trustPro
       }
       if (isAssistant && writing) {
         if (data.email !== user.email) fail(409,'Tài khoản đã thay đổi. Vui lòng tải lại trang.');
-        return send(await assistant.ask(user.id,data.prompt,data.providerId));
+        return send(await assistant.ask(user.id,data.prompt,data.providerId,data.apiKey));
       }
       if (req.method === 'GET' && route === '/api/account/state') return send({email:user.email,version:user.version,documents:JSON.parse(user.documents),assistant:assistant.status});
       if (!writing || !['/api/account/logout','/api/account/state'].includes(route)) fail(404,'Không tìm thấy');

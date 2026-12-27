@@ -1,9 +1,33 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { attachAccount } from '../../account/storage';
+import { removeAiKey, saveAiKey } from '../../account/aiKeys';
 import AssistantPanel from './AssistantPanel';
 
 const profile={displayName:'Đạt',age:30,heightCm:170,weightKg:70,sex:'male' as const,activityLevel:'moderate' as const,goalType:'weight_loss' as const,calorieStrategy:'suggested' as const,timezone:'Asia/Ho_Chi_Minh'};
-afterEach(()=>{delete (window as Window&{__TAURI__?:unknown}).__TAURI__;jest.restoreAllMocks();});
+afterEach(()=>{delete (window as Window&{__TAURI__?:unknown}).__TAURI__;attachAccount(undefined);localStorage.clear();jest.restoreAllMocks();});
+
+test('web assistant offers a provider once the user stores a key and sends that key with the question',async()=>{
+  attachAccount({email:'owner@example.test',version:0,documents:{},assistant:{providers:[
+    {id:'groq',name:'Groq',model:'openai/gpt-oss-20b',configured:false},
+  ]}});
+  const fetcher=jest.fn();
+  global.fetch=fetcher;
+  fetcher.mockResolvedValueOnce({ok:true,json:async()=>({text:'Mở mục Lịch tập.'})});
+  render(<AssistantPanel profile={profile} onProfileSaved={jest.fn()} onClose={jest.fn()} onOpenSettings={jest.fn()}/>);
+  expect(screen.queryByLabelText('Chế độ trả lời')).not.toBeInTheDocument();
+  // Saving a key elsewhere on the page makes the provider usable immediately.
+  act(()=>{saveAiKey('owner@example.test','groq','browser-key-for-groq');});
+  fireEvent.change(screen.getByLabelText('Chế độ trả lời'),{target:{value:'groq'}});
+  expect(screen.getByText('Khi bấm Gửi, câu hỏi này được gửi đến Groq.')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Tin nhắn cho trợ lý'),{target:{value:'Cách mở lịch tập?'}});
+  fireEvent.click(screen.getByRole('button',{name:'Gửi'}));
+  expect(await screen.findByText('Mở mục Lịch tập.')).toBeInTheDocument();
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
+    email:'owner@example.test',providerId:'groq',prompt:'Cách mở lịch tập?',apiKey:'browser-key-for-groq',
+  });
+  act(()=>{removeAiKey('owner@example.test','groq');});
+});
 
 test('right panel keeps offline assistant and explicit proposal confirmation',async()=>{
   const saved=jest.fn();

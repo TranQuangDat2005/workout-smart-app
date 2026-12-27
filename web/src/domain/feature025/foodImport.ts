@@ -18,6 +18,9 @@ export interface FoodImportIssue {
   readonly message: string;
 }
 
+// Data rows accepted from one file (FR-025-UI-037). Rows beyond it are not parsed.
+const maxRows = 10_000;
+
 export interface FoodImportParseResult {
   readonly rows: FoodImportRow[];
   readonly issues: FoodImportIssue[];
@@ -83,7 +86,7 @@ export function parseFoodImportRows(input: readonly (readonly FoodImportCell[])[
   const issues: FoodImportIssue[] = [];
   const names = new Set<string>();
 
-  input.slice(headerIndex + 1, headerIndex + 5001).forEach((source, offset) => {
+  input.slice(headerIndex + 1, headerIndex + 1 + maxRows).forEach((source, offset) => {
     const sourceRow = headerIndex + offset + 2;
     if (source.every((cell) => normalizeText(cell) === '')) return;
     const name = String(source[map.get('name')!] ?? '').trim();
@@ -113,8 +116,8 @@ export function parseFoodImportRows(input: readonly (readonly FoodImportCell[])[
     names.add(normalizedName);
     rows.push({ sourceRow, name, baseAmount, protein, carb, fat, calories });
   });
-  if (input.length > headerIndex + 5001) {
-    issues.push({ message: 'File có quá 5.000 dòng dữ liệu; hãy chia thành nhiều file nhỏ.' });
+  if (input.length > headerIndex + 1 + maxRows) {
+    issues.push({ message: 'File có quá 10.000 dòng dữ liệu; hãy chia thành nhiều file nhỏ.' });
   }
   return { rows, issues };
 }

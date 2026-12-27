@@ -63,17 +63,21 @@ export function createWebAssistant(db, { keys = {}, transport = fetch } = {}) {
     }
   }
 
-  async function ask(owner, prompt, providerId) {
+  async function ask(owner, prompt, providerId, apiKey) {
     const provider = available.get(providerId);
     if (!provider) fail(400,'Hãy chọn một nhà cung cấp AI.');
-    if (!provider.key) fail(503,`Máy chủ chưa cấu hình ${provider.name}. Hãy chọn dịch vụ khác hoặc dùng ngoại tuyến.`);
+    // A key sent by the browser belongs to the user: it is used for this request only and never kept.
+    const ownKey = typeof apiKey === 'string' ? apiKey.trim() : '';
+    if (ownKey && !/^[\x21-\x7e]{8,512}$/.test(ownKey)) fail(400,'Khóa API không hợp lệ.');
+    const key = ownKey || provider.key;
+    if (!key) fail(503,`Chưa có khóa API cho ${provider.name}. Hãy nhập khóa của bạn trong Cài đặt hoặc dùng ngoại tuyến.`);
     const question = typeof prompt === 'string' ? prompt.trim() : '';
     if (!question || question.length > 4000) fail(400,'Câu hỏi phải có từ 1 đến 4.000 ký tự.');
     if (active >= 3) fail(429,'Trợ lý đang bận. Vui lòng thử lại.');
     reserve(owner);
     active += 1;
     try {
-      const request = providerRequest(provider,provider.key,question);
+      const request = providerRequest(provider,key,question);
       const response = await transport(provider.url, {
         method: 'POST',
         headers: {'Content-Type':'application/json', ...request.headers},
@@ -82,6 +86,7 @@ export function createWebAssistant(db, { keys = {}, transport = fetch } = {}) {
         body: JSON.stringify(request.body),
       });
       if (response.status === 429) fail(429,`${provider.name} đang giới hạn lượt gọi. Hãy thử lại hoặc đổi chế độ.`);
+      if (response.status === 401 || response.status === 403) fail(502,`${provider.name} từ chối khóa API. Hãy kiểm tra khóa rồi thử lại.`);
       if (!response.ok) fail(502,`${provider.name} chưa trả lời được. Hãy thử lại hoặc đổi chế độ.`);
       const output = await response.json();
       const text = providerText(provider,output);
