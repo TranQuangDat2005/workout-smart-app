@@ -12,6 +12,10 @@ Trợ lý AI là tùy chọn. Trên web, khóa API nằm ở máy chủ và mỗ
 - Node.js 26 và npm.
 - Để build desktop: Rust stable kèm rustfmt và Tauri CLI. Máy hiện tại có sẵn toolchain trong `.toolchains/` (không thuộc Git); máy khác cần cài Rust trước.
 
+## Windows, Android và web ngoại tuyến
+
+Xem [WorkoutSmart Sync](docs/sync-clients.md) để tải bộ cài và đồng bộ dữ liệu. Bản desktop cũ vẫn lưu hồ sơ riêng.
+
 ## Tự host trên laptop Linux hoặc VPS
 
 Xem [Docker Compose, tên miền và cập nhật tự động](docs/self-host.md).

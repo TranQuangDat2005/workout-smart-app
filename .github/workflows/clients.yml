@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: clients-${{ github.ref }}
+  group: clients-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -99,16 +99,26 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Build ARM64 and ARMv7 Android release
+      - name: Install Android SDK and NDK
         if: matrix.platform == 'Android'
         run: |
           set -euo pipefail
           rustup target add aarch64-linux-android armv7-linux-androideabi
-          sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;28.2.13676358"
-          export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" "ndk;28.2.13676358"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Generate Android project
+        if: matrix.platform == 'Android'
+        run: |
           tauri android init --ci --skip-targets-install
           node prepare-android.mjs
-          tauri android build --ci --apk --target aarch64 armv7
+      - name: Build ARM64 and ARMv7 Android release
+        if: matrix.platform == 'Android'
+        run: |
+          set -eo pipefail
+          if ! tauri android build --ci --apk --target aarch64 armv7 2>&1 | tee "$RUNNER_TEMP/android.log"; then
+            grep -Ei 'error|failed|exception|not found|unable to|could not|^>' "$RUNNER_TEMP/android.log" | tail -15 | cut -c1-350 | sed 's/^/::error::/'
+            exit 1
+          fi
       - name: Sign APK and verify
         if: matrix.platform == 'Android'
         env:
