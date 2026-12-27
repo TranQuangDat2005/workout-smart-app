@@ -3,7 +3,7 @@
 Ứng dụng tập luyện và dinh dưỡng cá nhân, gồm hai runtime dùng chung một bộ React/TypeScript:
 
 - **Desktop (Tauri 2, Rust, SQLite):** local-first, một hồ sơ trên mỗi máy, không cần tài khoản. Đồng bộ OneDrive mã hóa là tùy chọn.
-- **Web (Node + SQLite):** nhiều tài khoản, cookie phiên HttpOnly, dữ liệu lưu trên máy chủ theo chủ sở hữu (ADR 0005).
+- **Web (Node + PostgreSQL):** nhiều tài khoản, cookie phiên HttpOnly, dữ liệu lưu trên máy chủ theo chủ sở hữu.
 
 Trợ lý AI là tùy chọn. Trên web, khóa API nằm ở máy chủ và mỗi câu hỏi được gửi riêng lẻ tới nhà cung cấp đang chọn.
 
@@ -12,11 +12,17 @@ Trợ lý AI là tùy chọn. Trên web, khóa API nằm ở máy chủ và mỗ
 - Node.js 26 và npm.
 - Để build desktop: Rust stable kèm rustfmt và Tauri CLI. Máy hiện tại có sẵn toolchain trong `.toolchains/` (không thuộc Git); máy khác cần cài Rust trước.
 
+## Tự host trên laptop Linux hoặc VPS
+
+Xem [Docker Compose, tên miền và cập nhật tự động](docs/self-host.md).
+
 ## Chạy bản web
 
-Nhấn đúp `start.bat` ở gốc dự án để tự cài dependency nếu thiếu, build, khởi động server và mở trình duyệt tại http://127.0.0.1:8080. Hoặc chạy tay:
+Cần PostgreSQL và biến môi trường `DATABASE_URL` trong tiến trình chạy ứng dụng. Xem [cấu hình và chuyển dữ liệu SQLite](docs/web-multi-user.md). Sau đó nhấn đúp `start.bat` ở gốc dự án để tự cài dependency nếu thiếu, build, khởi động server và mở trình duyệt tại http://127.0.0.1:8080. Hoặc chạy tay:
 
 ```powershell
+$env:DATABASE_URL = 'postgresql://USER:PASSWORD@localhost:5432/workoutsmart'
+npm.cmd ci --prefix backend/web
 cd web
 npm.cmd ci
 npm.cmd run build     # xuất bản build vào web/dist
@@ -34,7 +40,7 @@ npm.cmd run dev       # Vite tại http://localhost:5173, API tài khoản chạ
 
 ## Kiểm chứng
 
-Chạy trong `web/`:
+Chạy trong `web/`. Với API và E2E, đặt `TEST_DATABASE_URL` trỏ đến PostgreSQL thử nghiệm riêng có quyền tạo schema. Build trước khi chạy test:accounts.
 
 | Lệnh | Nội dung |
 | --- | --- |

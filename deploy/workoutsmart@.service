@@ -1,0 +1,10 @@
+[Unit]
+Description=WorkoutSmart %i
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/workoutsmart
+ExecStart=/bin/bash /opt/workoutsmart/deploy/%i.sh
+TimeoutStartSec=20min

@@ -1,3 +1,4 @@
+import { bridge,nativeRequest } from './replica';
 import { readAiKey } from './aiKeys';
 export interface WebAssistantProvider {
   id: string;
@@ -14,8 +15,10 @@ export interface AccountState {
 }
 let current: AccountState | undefined;
 let saving = false;
+let storeLocal: ((changes:Record<string,string>)=>Promise<void>)|undefined;
 
 export async function request<T>(route: string, data?: unknown): Promise<T> {
+  if(bridge)return nativeRequest<T>(route,data);
   const response = await fetch('/api/account/' + route, {
     method: data === undefined ? 'GET' : 'POST',
     headers: data === undefined ? {} : {'Content-Type':'application/json','X-Workout-Request':'1'},
@@ -24,13 +27,13 @@ export async function request<T>(route: string, data?: unknown): Promise<T> {
   });
   const payload = await response.json();
   if (!response.ok) {
-    if (current && response.status === 401) window.location.reload();
+    if (current && !storeLocal && response.status === 401) window.location.reload();
     throw Object.assign(new Error(payload.error), {status:response.status});
   }
   return payload as T;
 }
 
-export function attachAccount(state: AccountState | undefined) { current = state; }
+export function attachAccount(state: AccountState | undefined, save?:typeof storeLocal) { current = state; storeLocal=save; }
 export function getWebAssistant() { return current?.assistant; }
 export function getAccountEmail() { return current?.email ?? ''; }
 // A provider is usable when the server holds a key or this browser holds the user's own.
@@ -53,6 +56,7 @@ export function readItem(key: string) {
   return current ? current.documents[key] ?? null : localStorage.getItem(key);
 }
 export async function writeItems(changes: Record<string,string>) {
+  if(storeLocal)return storeLocal(changes);
   const account = current;
   if (!account) {
     for (const [key,value] of Object.entries(changes)) localStorage.setItem(key,value);

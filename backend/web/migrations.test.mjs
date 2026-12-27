@@ -1,7 +1,9 @@
+import {testDatabase} from './test-database.mjs';
+import {importSqlite} from './import-sqlite.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -9,8 +11,6 @@ import { createHash, randomBytes, scryptSync } from 'node:crypto';
 import { accountApi } from './accounts.mjs';
 import { applyMigrations, listMigrations } from './migrations.mjs';
 
-const stamp = db => db.prepare('PRAGMA user_version').get().user_version;
-const tables = db => db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().map(row => row.name);
 const sessionToken = 'ab'.repeat(32);
 const profile = JSON.stringify({displayName:'Legacy'});
 const folderFor = t => mkdtempSync(join(tmpdir(),'workoutsmart-migrations-'));
@@ -34,20 +34,11 @@ function legacyDatabase(filename) {
   return password;
 }
 
-test('a fresh database is migrated in order and stamped once', t => {
-  const folder = folderFor(t);
-  let api, reader;
-  t.after(()=>{ reader?.close(); api?.close(); rmSync(folder,{recursive:true,force:true}); });
-  api = accountApi(join(folder,'fresh.sqlite'));
-  reader = new DatabaseSync(join(folder,'fresh.sqlite'));
-  const migrations = listMigrations();
-  assert.ok(migrations.length >= 2);
-  assert.deepEqual(migrations.map(({version}) => version), migrations.map((_,index) => index + 1));
-  assert.equal(stamp(reader), migrations.length);
-  assert.deepEqual(tables(reader), ['account','assistant_usage','session']);
-  // Opening the same database again has nothing left to apply.
-  assert.equal(applyMigrations(reader, migrations), migrations.length);
-  assert.equal(stamp(reader), migrations.length);
+test('concurrent starts apply migrations exactly once', async t => {
+  const {pool} = await testDatabase(t);
+  const n = listMigrations().length;
+  assert.deepEqual((await Promise.all([applyMigrations(pool),applyMigrations(pool)])).sort(),[0,n]);
+  assert.equal(await applyMigrations(pool),n);
 });
 
 test('a database from the previous server keeps accounts, sessions and data', async t => {
@@ -57,10 +48,13 @@ test('a database from the previous server keeps accounts, sessions and data', as
   let api, server;
   t.after(async()=>{
     if (server) await new Promise(resolve=>server.close(resolve));
-    api?.close();
+    await api?.close();
     rmSync(folder,{recursive:true,force:true});
   });
-  api = accountApi(filename);
+  const {pool,url} = await testDatabase(t);
+  assert.equal(await importSqlite(filename,url),1);
+  await assert.rejects(importSqlite(filename,url), /trống/);
+  api = await accountApi(url);
   server = createServer(api.handle);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base = 'http://127.0.0.1:' + server.address().port + '/api/account/';
@@ -70,46 +64,34 @@ test('a database from the previous server keeps accounts, sessions and data', as
   const login = await fetch(base+'login',{method:'POST',headers:{'Content-Type':'application/json','X-Workout-Request':'1'},
     body:JSON.stringify({email:'legacy@example.test',password})});
   assert.equal(login.status,200);
-  const reader = new DatabaseSync(filename);
-  assert.equal(stamp(reader), listMigrations().length);
-  reader.close();
+  const result = await pool.query("INSERT INTO account(email,salt,hash) VALUES('next@test.local','s','h') RETURNING id");
+  assert.equal(result.rows[0].id,8);
 });
 
-test('a failing migration is rolled back and can be retried', () => {
-  const db = new DatabaseSync(':memory:');
-  const first = {name:'0001_a.sql',version:1,sql:'CREATE TABLE a(x)'};
-  const broken = {name:'0002_b.sql',version:2,sql:'CREATE TABLE b(x); THIS IS NOT SQL;'};
-  assert.throws(() => applyMigrations(db,[first,broken]),/0002_b\.sql/);
-  assert.equal(stamp(db),1);
-  assert.deepEqual(tables(db),['a']);
-  applyMigrations(db,[first,{...broken,sql:'CREATE TABLE b(x)'}]);
-  assert.equal(stamp(db),2);
-  assert.deepEqual(tables(db),['a','b']);
-  db.close();
+test('failed migration rolls back and permits retry',async t=>{
+  const {pool} = await testDatabase(t);
+  const broken = [{version:1,name:'bad',sql:'CREATE TABLE sample(id int); SELECT 1/0'}];
+  await assert.rejects(applyMigrations(pool,broken), /thất bại/);
+  assert.equal((await pool.query("SELECT to_regclass('sample') AS name")).rows[0].name,null);
+  assert.equal(await applyMigrations(pool),0);
 });
 
-test('gaps in numbering and newer databases stop the server', t => {
+test('gaps and newer databases stop startup',async t=>{
+  const {pool} = await testDatabase(t);
+  await assert.rejects(applyMigrations(pool,[{version:2}]),/liên tiếp/);
+  await applyMigrations(pool);
+  await assert.rejects(applyMigrations(pool,[]),/mới hơn/);
+});
+
+test('invalid SQLite data rolls back all imported rows',async t=>{
   const folder = folderFor(t);
   t.after(()=>rmSync(folder,{recursive:true,force:true}));
-  const db = new DatabaseSync(':memory:');
-  assert.throws(() => applyMigrations(db,[{name:'0002_late.sql',version:2,sql:'CREATE TABLE late(x)'}]));
-  assert.equal(stamp(db),0);
-  assert.deepEqual(tables(db),[]);
-  writeFileSync(join(folder,'0001_a.sql'),'CREATE TABLE a(x)');
-  writeFileSync(join(folder,'0003_c.sql'),'CREATE TABLE c(x)');
-  assert.throws(() => applyMigrations(db,listMigrations(folder)));
-  assert.deepEqual(tables(db),[]);
-  writeFileSync(join(folder,'0002_b.sql'),'CREATE TABLE b(x)');
-  assert.equal(applyMigrations(db,listMigrations(folder)),0);
-  assert.equal(stamp(db),3);
-  db.exec('PRAGMA user_version = 9');
-  assert.throws(() => applyMigrations(db,listMigrations(folder)),/mới hơn/);
+  const filename = join(folder,'broken.sqlite');
+  legacyDatabase(filename);
+  const db = new DatabaseSync(filename);
+  db.exec("INSERT INTO account(email,salt,hash,documents) VALUES('bad@test.local','s','h','bad json')");
   db.close();
-  const filename = join(folder,'future.sqlite');
-  const future = new DatabaseSync(filename);
-  future.exec('PRAGMA user_version = 9');
-  future.close();
-  assert.throws(() => accountApi(filename),/mới hơn/);
-  writeFileSync(join(folder,'0004-d.sql'),'CREATE TABLE d(x)');
-  assert.throws(() => listMigrations(folder),/0004-d\.sql/);
+  const {pool,url} = await testDatabase(t);
+  await assert.rejects(importSqlite(filename,url),{code:'22P02'});
+  assert.equal((await pool.query('SELECT * FROM account')).rowCount,0);
 });

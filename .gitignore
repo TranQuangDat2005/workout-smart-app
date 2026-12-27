@@ -1,5 +1,9 @@
 # Backend
 backend/target/
+backend/web/node_modules/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 
 # Web
 web/node_modules/
@@ -33,3 +37,17 @@ mobile/build/
 !.env.example
 *.secret
 credentials/
+
+.host/
+
+# Tauri companion builds and local signing material
+clients/src-tauri/target/
+clients/src-tauri/gen/
+clients/node_modules/
+*.keystore
+*.jks
+*.apk
+*.aab
+*.p12
+key.properties
+web/playwright-report/

@@ -9,7 +9,7 @@ const apiOnly = process.argv.includes('--api-only');
 if (!apiOnly) await readFile(resolve(root,'index.html'));
 const host = process.env.HOST || '127.0.0.1';
 const secure = process.env.WORKOUTSMART_HTTPS === '1' || host !== '127.0.0.1';
-const api = openAccounts(secure, {keys:{
+const api = await openAccounts(secure, {keys:{
   groq:process.env.GROQ_API_KEY,
   openai:process.env.OPENAI_API_KEY,
   gemini:process.env.GEMINI_API_KEY,

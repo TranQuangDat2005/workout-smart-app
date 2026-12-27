@@ -1,0 +1,61 @@
+name: workoutsmart
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: workoutsmart
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${ADMIN_PASSWORD:?Generate a separate admin password}
+      APP_PASSWORD: ${POSTGRES_PASSWORD:?Set app password}
+    volumes:
+      - ./deploy/init-db.sh:/docker-entrypoint-initdb.d/01-app.sh:ro
+      - pgdata:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d workoutsmart -h 127.0.0.1"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  app:
+    image: ${APP_IMAGE:-workoutsmart:local}
+    build: .
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [data, edge]
+    ports:
+      - "127.0.0.1:${LOCAL_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: postgresql://workout:${POSTGRES_PASSWORD:?Required}@db:5432/workoutsmart
+      WORKOUTSMART_HTTPS: "1"
+      WORKOUTSMART_TRUST_PROXY: "1"
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    healthcheck:
+      test: ["CMD","node","health.mjs"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+      start_period: 15s
+  tunnel:
+    profiles: [public]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks: [edge]
+    depends_on:
+      app:
+        condition: service_healthy
+networks:
+  data:
+    internal: true
+  edge:
+volumes:
+  pgdata:

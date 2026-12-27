@@ -1,7 +1,9 @@
+import {testDatabase} from '../../backend/web/test-database.mjs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'vite';
 
-process.env.WORKOUTSMART_DATABASE = ':memory:';
+const database = await testDatabase();
+process.env.DATABASE_URL = database.url;
 const server = await createServer({
   server: {
     host: '127.0.0.1',
@@ -27,4 +29,5 @@ const exitCode = await new Promise((resolve, reject) => {
 });
 
 await server.close();
+await database.close();
 process.exitCode = exitCode;

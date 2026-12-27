@@ -1,3 +1,4 @@
+import {enableOffline} from './SyncApp';
 import { FormEvent, useEffect, useState } from 'react';
 import App from '../App';
 import './account.css';
@@ -32,7 +33,7 @@ export default function AccountApp() {
     const values = new FormData(event.currentTarget);
     void changeSession(register ? 'register' : 'login',{email:values.get('email'),password:values.get('password')});
   }
-  if (email) return <><header className="web-account" aria-label="Tài khoản"><span>{email}</span><button className="secondary" disabled={busy} onClick={()=>void changeSession('logout',{email})}>Đăng xuất</button>{error && <span role="alert">{error}</span>}</header><App/></>;
+  if (email) return <><header className="web-account" aria-label="Tài khoản"><span>{email}</span><button className="secondary" onClick={()=>void enableOffline().catch(e=>setError(e.message))}>Bật ngoại tuyến</button><button className="secondary" disabled={busy} onClick={()=>void changeSession('logout',{email})}>Đăng xuất</button>{error && <span role="alert">{error}</span>}</header><App/></>;
   return <main className="local-page"><section className="local-card">
     <p className="eyebrow">WorkoutSmart</p>
     {email === undefined ? <><h1>Đang kết nối</h1>{error && <button onClick={()=>location.reload()}>Thử lại kết nối</button>}</> :

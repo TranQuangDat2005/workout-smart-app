@@ -1,3 +1,4 @@
+import { transaction } from './database.mjs';
 const instructions = 'Bạn là trợ lý giải thích cách dùng WorkoutSmart bằng tiếng Việt. Trả lời ngắn gọn. Dùng các số liệu do người dùng cung cấp khi giải thích. Hướng dẫn mở công cụ trong ứng dụng để tính TDEE, macro và chỉnh lịch. Không đặt mục tiêu cá nhân, kê đơn hoặc tuyên bố đã thay đổi dữ liệu.';
 const outputLimit = 512;
 const providers = [
@@ -46,21 +47,18 @@ export function createWebAssistant(db, { keys = {}, transport = fetch } = {}) {
   const status = { providers: [...available.values()].map(({id,name,model,key})=>({id,name,model,configured:Boolean(key)})) };
   const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 
-  function reserve(owner) {
-    const day = new Date().toISOString().slice(0,10);
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      db.prepare('DELETE FROM assistant_usage WHERE day < ?').run(day);
-      const { total, used } = db.prepare(`SELECT COALESCE(SUM(count),0) AS total,
-        COALESCE(MAX(CASE WHEN owner=? THEN count END),0) AS used FROM assistant_usage WHERE day=?`).get(owner,day);
+  async function reserve(owner) {
+    await transaction(db, async client => {
+      // Serialize the global daily quota across all API processes.
+      await client.query('SELECT pg_advisory_xact_lock(510244, 2)');
+      const day = new Date().toISOString().slice(0,10);
+      await client.query('DELETE FROM assistant_usage WHERE day < $1',[day]);
+      const [{total,used}] = (await client.query(
+        'SELECT COALESCE(SUM(count),0)::int AS total, COALESCE(MAX(count) FILTER (WHERE owner=$1),0) AS used FROM assistant_usage WHERE day=$2',
+        [owner,day])).rows;
       if (total >= 200 || used >= 20) fail(429,'Đã hết lượt AI hôm nay. Bạn có thể tiếp tục dùng trợ lý ngoại tuyến.');
-      db.prepare(`INSERT INTO assistant_usage(day,owner,count) VALUES(?,?,1)
-        ON CONFLICT(day,owner) DO UPDATE SET count=count+1`).run(day,owner);
-      db.exec('COMMIT');
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
+      await client.query('INSERT INTO assistant_usage(day,owner,count) VALUES($1,$2,1) ON CONFLICT(day,owner) DO UPDATE SET count=assistant_usage.count+1',[day,owner]);
+    });
   }
 
   async function ask(owner, prompt, providerId, apiKey) {
@@ -74,9 +72,9 @@ export function createWebAssistant(db, { keys = {}, transport = fetch } = {}) {
     const question = typeof prompt === 'string' ? prompt.trim() : '';
     if (!question || question.length > 4000) fail(400,'Câu hỏi phải có từ 1 đến 4.000 ký tự.');
     if (active >= 3) fail(429,'Trợ lý đang bận. Vui lòng thử lại.');
-    reserve(owner);
     active += 1;
     try {
+      await reserve(owner);
       const request = providerRequest(provider,key,question);
       const response = await transport(provider.url, {
         method: 'POST',

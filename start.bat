@@ -12,6 +12,16 @@ if errorlevel 1 (
   exit /b 1
 )
 
+if not defined DATABASE_URL (
+  echo Hay dat DATABASE_URL cho PostgreSQL. Xem docs/web-multi-user.md.
+  pause
+  exit /b 1
+)
+if not exist "..\backend\web\node_modules\pg" (
+  call npm.cmd ci --prefix ..\backend\web
+  if errorlevel 1 exit /b 1
+)
+
 if not exist "node_modules" (
   echo Dang cai phu thuoc...
   call npm.cmd ci

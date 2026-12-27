@@ -1,9 +1,9 @@
-import { DatabaseSync } from 'node:sqlite';
+import { poolFor, transaction } from './database.mjs';
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { isIP } from 'node:net';
 import { createWebAssistant } from './assistant.mjs';
-import { applyMigrations, listMigrations } from './migrations.mjs';
+import { applyMigrations } from './migrations.mjs';
 
 const derive = promisify(scrypt);
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -39,13 +39,12 @@ async function body(req, limit = maxBytes) {
   fail(400, 'JSON không hợp lệ');
 }
 
-export function accountApi(filename, { secure = true, assistantOptions, trustProxy = false, loginLimit = 24 } = {}) {
-  const db = new DatabaseSync(filename);
+export async function accountApi(connectionString, { secure = true, assistantOptions, trustProxy = false, loginLimit = 24 } = {}) {
+  const db = poolFor(connectionString);
   try {
-    db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;');
-    applyMigrations(db, listMigrations());
+    await applyMigrations(db);
   } catch (error) {
-    db.close();
+    await db.end();
     throw error;
   }
   const attempts = new Map();
@@ -73,7 +72,7 @@ export function accountApi(filename, { secure = true, assistantOptions, trustPro
       if (!credentials) {
         // The session is checked before the body is read, so anonymous clients cannot make the server parse uploads.
         token = /(?:^|;\s*)workout_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1];
-        user = token && db.prepare('SELECT a.id,a.email,a.version,a.documents FROM account a JOIN session s ON a.id=s.owner WHERE s.token=? AND s.expires>?').get(digest(token),Date.now());
+        user = token && (await db.query('SELECT a.id,a.email,a.version,a.documents FROM account a JOIN session s ON a.id=s.owner WHERE s.token=$1 AND s.expires>$2',[digest(token),Date.now()])).rows[0];
         if (!user) fail(401,'Vui lòng đăng nhập');
       }
       const data = writing ? await body(req,isAssistant ? 32768 : maxBytes) : {};
@@ -88,24 +87,31 @@ export function accountApi(filename, { secure = true, assistantOptions, trustPro
         if (++entry.count > loginLimit) fail(429,'Vui lòng thử lại sau một phút');
         attempts.set(ip, entry);
         const registering = route.endsWith('/register');
-        let account = db.prepare('SELECT id,salt,hash FROM account WHERE email=?').get(email);
+        const [account] = (await db.query('SELECT id,salt,hash FROM account WHERE email=$1',[email])).rows;
         // An unknown email derives with the current cost too, so response time does not reveal which emails exist.
         const cost = registering || !account ? currentCost : storedCost(account.hash);
         const salt = registering ? randomBytes(16).toString('hex') : account?.salt ?? 'unregistered';
         const hash = await hashFor(password, salt, cost ?? currentCost);
-        if (registering) {
-          const result = db.prepare('INSERT INTO account(email,salt,hash) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING').run(email, salt, encodeHash(currentCost, hash));
-          if (!result.changes) fail(409,'Không thể đăng ký bằng email này');
-          user = { id: result.lastInsertRowid };
-        } else {
-          // A hash in an unrecognised format never verifies and never becomes a 500.
-          if (!account || !cost || !timingSafeEqual(hash, Buffer.from(account.hash.slice(-128),'hex'))) fail(401,'Email hoặc mật khẩu chưa đúng');
-          if (cost !== currentCost) db.prepare('UPDATE account SET hash=? WHERE id=?').run(encodeHash(currentCost, await hashFor(password, salt, currentCost)), account.id);
-          user = account;
+        if (!registering && (!account || !cost || !timingSafeEqual(hash, Buffer.from(account.hash.slice(-128),'hex')))) {
+          fail(401,'Email hoặc mật khẩu chưa đúng');
         }
+        const upgrade = !registering && cost !== currentCost
+          ? encodeHash(currentCost, await hashFor(password, salt, currentCost)) : null;
         const token = randomBytes(32).toString('hex');
-        db.prepare('DELETE FROM session WHERE expires<=?').run(now);
-        db.prepare('INSERT INTO session VALUES(?,?,?)').run(digest(token),user.id,now + ttl * 1000);
+        await transaction(db, async client => {
+          let owner = account?.id;
+          if (registering) {
+            const result = await client.query(
+              'INSERT INTO account(email,salt,hash) VALUES($1,$2,$3) ON CONFLICT(email) DO NOTHING RETURNING id',
+              [email, salt, encodeHash(currentCost, hash)]);
+            if (!result.rowCount) fail(409,'Không thể đăng ký bằng email này');
+            owner = result.rows[0].id;
+          } else if (upgrade) {
+            await client.query('UPDATE account SET hash=$1 WHERE id=$2 AND hash=$3',[upgrade,owner,account.hash]);
+          }
+          await client.query('DELETE FROM session WHERE expires<=$1',[now]);
+          await client.query('INSERT INTO session(token,owner,expires) VALUES($1,$2,$3)',[digest(token),owner,now + ttl * 1000]);
+        });
         res.setHeader('Set-Cookie',cookie(token,ttl));
         return send({ok:true});
       }
@@ -113,18 +119,18 @@ export function accountApi(filename, { secure = true, assistantOptions, trustPro
         if (data.email !== user.email) fail(409,'Tài khoản đã thay đổi. Vui lòng tải lại trang.');
         return send(await assistant.ask(user.id,data.prompt,data.providerId,data.apiKey));
       }
-      if (req.method === 'GET' && route === '/api/account/state') return send({email:user.email,version:user.version,documents:JSON.parse(user.documents),assistant:assistant.status});
+      if (req.method === 'GET' && route === '/api/account/state') return send({email:user.email,version:user.version,documents:user.documents,assistant:assistant.status});
       if (!writing || !['/api/account/logout','/api/account/state'].includes(route)) fail(404,'Không tìm thấy');
       if (data.email !== user.email) fail(409,'Tài khoản đã thay đổi. Vui lòng tải lại trang.');
       if (route.endsWith('/logout')) {
-        db.prepare('DELETE FROM session WHERE token=?').run(digest(token));
+        await db.query('DELETE FROM session WHERE token=$1',[digest(token)]);
         res.setHeader('Set-Cookie',cookie('',0));
         return send({ok:true});
       }
       if (data.version !== user.version) fail(409,'Dữ liệu đã thay đổi trên thiết bị khác. Vui lòng tải lại trang.');
       const changes = data.changes;
       if (!changes || typeof changes !== 'object' || Array.isArray(changes) || !Object.keys(changes).length) fail(400,'Thiếu dữ liệu');
-      const documents = JSON.parse(user.documents);
+      const documents = user.documents;
       for (const [key,value] of Object.entries(changes)) {
         if (!allowed.has(key) || typeof value !== 'string') fail(400,'Tài liệu không hợp lệ');
         try { JSON.parse(value); } catch { fail(400,'Nội dung không hợp lệ'); }
@@ -132,13 +138,13 @@ export function accountApi(filename, { secure = true, assistantOptions, trustPro
       }
       const serialized = JSON.stringify(documents);
       if (Buffer.byteLength(serialized) > maxBytes) fail(413,'Dữ liệu tài khoản quá lớn');
-      const result = db.prepare('UPDATE account SET documents=?,version=version+1 WHERE id=? AND version=?').run(serialized,user.id,user.version);
-      if (!result.changes) fail(409,'Dữ liệu đã thay đổi. Vui lòng tải lại trang.');
+      const result = await db.query('UPDATE account SET documents=$1,version=version+1 WHERE id=$2 AND version=$3',[serialized,user.id,user.version]);
+      if (!result.rowCount) fail(409,'Dữ liệu đã thay đổi. Vui lòng tải lại trang.');
       return send({version:user.version+1});
     } catch (error) {
       res.statusCode = error.status ?? 500;
       return send({error:error.status ? error.message : 'Máy chủ chưa xử lý được yêu cầu'});
     }
   }
-  return { handle, close: () => db.close() };
+  return { handle, close: () => db.end() };
 }

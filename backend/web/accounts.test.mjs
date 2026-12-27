@@ -1,18 +1,15 @@
+import {testDatabase} from './test-database.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {DatabaseSync} from 'node:sqlite';
 import {scryptSync} from 'node:crypto';
 import {accountApi} from './accounts.mjs';
 
 test('private workspaces, independent sessions, stale writes and logout', async t => {
-  const api = accountApi(':memory:');
+  const api = await accountApi((await testDatabase(t)).url);
   const server = createServer(api.handle);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  t.after(async()=>{await new Promise(resolve=>server.close(resolve));api.close();});
+  t.after(async()=>{await new Promise(resolve=>server.close(resolve));await api.close();});
   const base = 'http://127.0.0.1:' + server.address().port + '/api/account/';
   const call = (route,data,cookie='',headers={}) => fetch(base+route,{
     method:data === undefined ? 'GET' : 'POST',headers:{cookie,'Content-Type':'application/json','X-Workout-Request':'1',...headers},
@@ -41,7 +38,8 @@ test('private workspaces, independent sessions, stale writes and logout', async 
   assert.equal((await call('login',{...alice,password:bob.password})).status,401);
   assert.equal((await call('state',data,a,{'X-Workout-Request':''})).status,403);
   assert.equal((await call('state',data,b)).status,409);
-  assert.equal((await call('state',data,a)).status,200);
+  const writes = await Promise.all([a,phone].map(cookie => call('state',data,cookie)));
+  assert.deepEqual(writes.map(r=>r.status).sort(),[200,409]);
   assert.equal((await call('state',data,phone)).status,409);
   assert.deepEqual((await (await call('state',undefined,phone)).json()).documents,data.changes);
   assert.deepEqual((await (await call('state',undefined,b)).json()).documents,{});
@@ -58,7 +56,7 @@ test('private workspaces, independent sessions, stale writes and logout', async 
 test('browser AI is authenticated, sends just the prompt, and enforces its daily limit', async t => {
   const key = 'synthetic-provider-key';
   let calls = 0;
-  const api = accountApi(':memory:', {assistantOptions:{
+  const api = await accountApi((await testDatabase(t)).url, {assistantOptions:{
     keys:{groq:key,openai:'openai-test',gemini:'gemini-test',openrouter:'router-test'},
     transport:async (url, options)=>{
       calls++;
@@ -93,7 +91,7 @@ test('browser AI is authenticated, sends just the prompt, and enforces its daily
   }});
   const server = createServer(api.handle);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  t.after(async()=>{await new Promise(resolve=>server.close(resolve));api.close();});
+  t.after(async()=>{await new Promise(resolve=>server.close(resolve));await api.close();});
   const base = 'http://127.0.0.1:' + server.address().port + '/api/account/';
   const post = (route, data, cookie='') => fetch(base+route,{
     method:'POST',headers:{cookie,'Content-Type':'application/json','X-Workout-Request':'1'},body:JSON.stringify(data),
@@ -131,10 +129,10 @@ test('browser AI is authenticated, sends just the prompt, and enforces its daily
 // Every attempt costs one full scrypt derivation, so a small limit keeps this test quick.
 test('login limits follow the client address only behind a trusted proxy', async t => {
   const started = async options => {
-    const api = accountApi(':memory:', {loginLimit:2,...options});
+    const api = await accountApi((await testDatabase(t)).url, {loginLimit:2,...options});
     const server = createServer(api.handle);
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-    t.after(async()=>{await new Promise(resolve=>server.close(resolve));api.close();});
+    t.after(async()=>{await new Promise(resolve=>server.close(resolve));await api.close();});
     return 'http://127.0.0.1:' + server.address().port + '/api/account/login';
   };
   const attempt = (url, address) => fetch(url,{
@@ -154,61 +152,56 @@ test('login limits follow the client address only behind a trusted proxy', async
 });
 
 test('passwords use the current scrypt cost and 2.5.3 hashes upgrade at login', async t => {
-  const folder = mkdtempSync(join(tmpdir(),'workoutsmart-passwords-'));
-  let api, server, reader;
+  const {pool:reader,url} = await testDatabase(t);
+  let api, server;
   t.after(async()=>{
     if (server) await new Promise(resolve=>server.close(resolve));
-    api?.close();
-    reader?.close();
-    rmSync(folder,{recursive:true,force:true});
+    await api?.close();
   });
-  api = accountApi(join(folder,'accounts.sqlite'));
-  reader = new DatabaseSync(join(folder,'accounts.sqlite'));
+  api = await accountApi(url);
   server = createServer(api.handle);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base = 'http://127.0.0.1:' + server.address().port + '/api/account/';
   const headers = {'Content-Type':'application/json','X-Workout-Request':'1'};
   const login = (email,password) => fetch(base+'login',{method:'POST',headers,body:JSON.stringify({email,password})}).then(response=>response.status);
-  const stored = email => reader.prepare('SELECT salt,hash FROM account WHERE email=?').get(email);
+  const stored = async email => (await reader.query('SELECT salt,hash FROM account WHERE email=$1',[email])).rows[0];
   const password = 'legacy password for kari';
   const salt = '0123456789abcdef0123456789abcdef';
   // The bare hex hash is what the 2.5.3 server wrote with Node's default scrypt cost.
   const legacy = scryptSync(password,salt,64).toString('hex');
-  reader.prepare('INSERT INTO account(email,salt,hash) VALUES(?,?,?)').run('kari@example.test',salt,legacy);
+  await reader.query('INSERT INTO account(email,salt,hash) VALUES($1,$2,$3)',['kari@example.test',salt,legacy]);
   assert.equal(await login('kari@example.test','not the password for kari'),401);
-  assert.equal(stored('kari@example.test').hash,legacy);
+  assert.equal((await stored('kari@example.test')).hash,legacy);
   assert.equal(await login('kari@example.test',password),200);
-  const upgraded = stored('kari@example.test');
+  const upgraded = (await stored('kari@example.test'));
   assert.equal(upgraded.salt,salt);
   assert.match(upgraded.hash,/^scrypt\$131072\$8\$1\$[a-f0-9]{128}$/);
   assert.notEqual(upgraded.hash.slice(-128),legacy);
   assert.equal(await login('kari@example.test',password),200);
-  assert.equal(stored('kari@example.test').hash,upgraded.hash);
+  assert.equal((await stored('kari@example.test')).hash,upgraded.hash);
   const email = 'new@example.test';
   assert.equal((await fetch(base+'register',{method:'POST',headers,body:JSON.stringify({email,password})})).status,200);
-  assert.match(stored(email).hash,/^scrypt\$131072\$8\$1\$[a-f0-9]{128}$/);
+  assert.match((await stored(email)).hash,/^scrypt\$131072\$8\$1\$[a-f0-9]{128}$/);
   assert.equal(await login(email,password),200);
   assert.equal(await login(email,'not the password for kari'),401);
   // Unknown parameters or a damaged row refuse the login instead of crashing.
-  reader.prepare('UPDATE account SET hash=? WHERE email=?').run('scrypt$999$9$9$' + 'ab'.repeat(64),email);
+  await reader.query('UPDATE account SET hash=$1 WHERE email=$2',['scrypt$999$9$9$' + 'ab'.repeat(64),email]);
   assert.equal(await login(email,password),401);
-  reader.prepare("UPDATE account SET hash='not a hash' WHERE email=?").run(email);
+  await reader.query("UPDATE account SET hash='not a hash' WHERE email=$1",[email]);
   assert.equal(await login(email,password),401);
 });
 
 test('a key sent by the browser is used once, wins over the server key and is never kept or echoed', async t => {
-  const folder = mkdtempSync(join(tmpdir(),'workoutsmart-browser-keys-'));
-  const filename = join(folder,'accounts.sqlite');
+  const {pool:reader,url} = await testDatabase(t);
   const own = 'browser-own-key-for-groq';
   const serverKey = 'server-key-owned-by-operator';
   const sent = [];
   let api, server;
   t.after(async()=>{
     if (server) await new Promise(resolve=>server.close(resolve));
-    api?.close();
-    rmSync(folder,{recursive:true,force:true});
+    await api?.close();
   });
-  api = accountApi(filename,{assistantOptions:{keys:{groq:serverKey},transport:async(url,options)=>{
+  api = await accountApi(url,{assistantOptions:{keys:{groq:serverKey},transport:async(url,options)=>{
     sent.push(options.headers.Authorization);
     return sent.length === 2 ? new Response('denied',{status:401}) : Response.json({choices:[{message:{content:'Mở mục Lịch tập.'}}]});
   }}});
@@ -240,7 +233,23 @@ test('a key sent by the browser is used once, wins over the server key and is ne
     assert.equal((await ask({apiKey:invalid})).status,400,invalid);
   }
   assert.equal(sent.length,3);
-  // Neither key is ever written to the database or its write-ahead log.
-  const stored = [filename,filename+'-wal',filename+'-shm'].filter(existsSync).map(path=>readFileSync(path));
-  assert.ok(stored.length > 0 && stored.every(buffer=>!buffer.includes(own) && !buffer.includes(serverKey)));
+  for (const table of ['account','session','assistant_usage']) {
+    const stored = JSON.stringify((await reader.query('SELECT * FROM '+table)).rows);
+    assert.ok(!stored.includes(own) && !stored.includes(serverKey));
+  }
+});
+
+test('concurrent requests respect the shared PostgreSQL AI quota',async t=>{
+  const {pool,url} = await testDatabase(t);
+  const api = await accountApi(url);
+  t.after(()=>api.close());
+  const {createWebAssistant} = await import('./assistant.mjs');
+  await pool.query("INSERT INTO account(email,salt,hash) SELECT i::text,'s','h' FROM generate_series(1,12) i");
+  await pool.query("INSERT INTO assistant_usage(day,owner,count) SELECT $1,id,CASE WHEN id=10 THEN 19 ELSE 20 END FROM account WHERE id<=10",
+    [new Date().toISOString().slice(0,10)]);
+  const ask = owner => createWebAssistant(pool,{
+    keys:{groq:'test-only'},
+    transport:async()=>Response.json({choices:[{message:{content:'ok'}}]})
+  }).ask(owner,'test','groq').then(()=>200,error=>error.status);
+  assert.deepEqual((await Promise.all([ask(11),ask(12)])).sort(),[200,429]);
 });

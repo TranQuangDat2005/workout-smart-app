@@ -1,11 +1,13 @@
+import {testDatabase} from '../../backend/web/test-database.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 
 // Runs the Chromium journeys against the built bundle served by backend/web/start.mjs,
 // so the real security headers and static serving are covered too. Run after `npm run build`.
+const database = await testDatabase();
 const server = spawn(process.execPath,[fileURLToPath(new URL('../../backend/web/start.mjs', import.meta.url))],{
-  env: {...process.env,HOST:'127.0.0.1',PORT:'4173',WORKOUTSMART_DATABASE:':memory:'},
+  env: {...process.env,HOST:'127.0.0.1',PORT:'4173',DATABASE_URL:database.url},
   stdio: ['ignore','pipe','pipe'],
 });
 let output = '';
@@ -28,4 +30,5 @@ const exitCode = await new Promise((resolve,reject) => {
 });
 
 if (server.exitCode === null) { server.kill(); await once(server,'exit'); }
+await database.close();
 process.exitCode = exitCode;

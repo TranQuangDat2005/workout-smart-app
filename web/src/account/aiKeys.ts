@@ -1,8 +1,9 @@
+import {bridge,serverOrigin} from './replica';
 const PREFIX = 'workoutsmart.web.ai-key.v1:';
 const listeners = new Set<() => void>();
 let version = 0;
 
-const slot = (email: string, providerId: string) => `${PREFIX}${email}:${providerId}`;
+const slot = (email: string, providerId: string) => `${bridge?serverOrigin()+"/":""}${PREFIX}${email}:${providerId}`;
 
 export function validAiKey(key: string): boolean {
   // Printable ASCII without spaces, so the key can never break an HTTP header.

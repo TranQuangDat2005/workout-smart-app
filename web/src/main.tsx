@@ -1,3 +1,4 @@
+import SyncApp, { replicaEnabled } from './account/SyncApp';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
@@ -6,10 +7,11 @@ import AccountApp from './account/AccountApp';
 import './assets/design/inter.css';
 import './index.css';
 
+const offline=replicaEnabled();
 const root=ReactDOM.createRoot(document.getElementById('root')!);
 
 hydrateNativeDocuments()
-  .then(()=>root.render(<React.StrictMode>{isNativePersistence() ? <App/> : <AccountApp/>}</React.StrictMode>))
+  .then(()=>root.render(<React.StrictMode>{isNativePersistence() ? <App/> : offline ? <SyncApp/> : <AccountApp/>}</React.StrictMode>))
   .catch((error:unknown)=>root.render(
     <main className="local-page">
       <section className="local-card">

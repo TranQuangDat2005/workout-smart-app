@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily WorkoutSmart PostgreSQL backup
+[Timer]
+Unit=workoutsmart@backup.service
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+[Install]
+WantedBy=timers.target

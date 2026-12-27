@@ -1,21 +1,19 @@
+import {testDatabase} from './test-database.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('./start.mjs', import.meta.url));
 
 // Runs the real entry point the way `npm start` does and checks what goes over the wire.
 async function serve(t, env) {
-  const folder = mkdtempSync(join(tmpdir(),'workoutsmart-server-'));
+  const {url} = await testDatabase(t);
   // Do not leak the test runner's own NODE_TEST_CONTEXT into the server process.
   const {NODE_TEST_CONTEXT, ...parent} = process.env;
   const child = spawn(process.execPath,[script],{
-    env: {...parent,HOST:'127.0.0.1',PORT:'0',WORKOUTSMART_DATABASE:join(folder,'accounts.sqlite'),...env},
+    env: {...parent,HOST:'127.0.0.1',PORT:'0',DATABASE_URL:url,...env},
     stdio: ['ignore','pipe','pipe'],
   });
   let output = '';
@@ -23,7 +21,6 @@ async function serve(t, env) {
   child.stderr.on('data',chunk => { output += chunk; });
   t.after(async()=>{
     if (child.exitCode === null) { child.kill(); await once(child,'exit'); }
-    rmSync(folder,{recursive:true,force:true});
   });
   const port = await new Promise((resolve,reject) => {
     const timer = setTimeout(() => reject(new Error('Server không khởi động được:\n' + output)), 20000);
