@@ -1,0 +1,80 @@
+form [aria-errormessage][aria-invalid='true'] {
+  border-color: #fa998b !important;
+  outline: 1px solid #fa998b;
+  outline-offset: 1px;
+  scroll-margin-block: 90px;
+}
+form .form-issue,
+.saas form .form-issue {
+  grid-column: 1/-1;
+  flex-basis: 100%;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 4px 0;
+  color: #ffbeb3;
+  background: #351f1b;
+  border: 1px solid #754136;
+  border-radius: 9px;
+  padding: 9px 11px;
+  overflow-wrap: anywhere;
+}
+form .form-note,
+.saas form .form-note {
+  grid-column: 1/-1;
+  flex-basis: 100%;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #afc3ba;
+}
+form .form-note[data-invalid='true'] {
+  color: #ffb0a3;
+}
+form .form-note[data-invalid='false'] {
+  color: #78e7bb;
+}
+form :is(input, textarea, select) {
+  scroll-margin-block: 80px;
+}
+form input[inputmode='decimal'] {
+  font-variant-numeric: tabular-nums;
+}
+form .password-entry {
+  position: relative;
+  display: block;
+}
+form .password-entry input {
+  padding-right: 65px;
+}
+form .password-entry .reveal,
+.account-entry .local-card form .reveal {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: auto;
+  padding: 6px 10px;
+  min-height: 36px;
+  background: transparent;
+  border: 0;
+  color: #74dfbc;
+  font-size: 13px;
+}
+form .password-entry .reveal:focus-visible {
+  outline: 2px solid #74dfbc;
+}
+@media (max-width: 560px) {
+  form.inline-form > label,
+  form.inline-form > .field,
+  form.campaign-form > label {
+    min-width: 0;
+    max-width: 100%;
+  }
+  form.inline-form > button.primary,
+  form.campaign-form > button.primary {
+    flex-basis: 100%;
+  }
+  form :is(input:not([type='radio'], [type='checkbox']), select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

@@ -54,3 +54,7 @@ export function loadSchedule(): ScheduleState {
 export async function saveSchedule(state: ScheduleState): Promise<ScheduleState> {
   return persistDocument('schedule',2,{ ...state,schemaVersion:2 });
 }
+
+export function scheduleDocuments(state: ScheduleState) {
+  return { [KEY]: JSON.stringify({...state,schemaVersion:2}) };
+}

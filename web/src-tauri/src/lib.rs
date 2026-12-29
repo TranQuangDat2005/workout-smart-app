@@ -166,13 +166,17 @@ fn validate(mut p: Profile) -> Result<Profile, CommandError> {
     if p.display_name.is_empty() || p.display_name.chars().count() > 80 {
         return Err(CommandError::validation("Tên phải có 1–80 ký tự"));
     }
-    if p.age.is_some_and(|v| !(10..=120).contains(&v)) {
+    if p.age.is_none_or(|v| !(10..=120).contains(&v)) {
         return Err(CommandError::validation("Tuổi phải từ 10 đến 120"));
     }
-    if p.height_cm.is_some_and(|v| !(100.0..=250.0).contains(&v)) {
+    if p.height_cm
+        .is_none_or(|v| !(100.0..=250.0).contains(&v) || (v * 10.0).fract() != 0.0)
+    {
         return Err(CommandError::validation("Chiều cao phải từ 100 đến 250 cm"));
     }
-    if p.weight_kg.is_some_and(|v| !(20.0..=500.0).contains(&v)) {
+    if p.weight_kg
+        .is_none_or(|v| !(20.0..=500.0).contains(&v) || (v * 10.0).fract() != 0.0)
+    {
         return Err(CommandError::validation("Cân nặng phải từ 20 đến 500 kg"));
     }
     if !["maintain", "weight_loss", "muscle_gain", "endurance"].contains(&p.goal_type.as_str()) {
@@ -180,11 +184,11 @@ fn validate(mut p: Profile) -> Result<Profile, CommandError> {
     }
     if p.sex
         .as_deref()
-        .is_some_and(|value| !["male", "female"].contains(&value))
+        .is_none_or(|value| !["male", "female"].contains(&value))
     {
         return Err(CommandError::validation("Giới tính không hợp lệ"));
     }
-    if p.activity_level.as_deref().is_some_and(|value| {
+    if p.activity_level.as_deref().is_none_or(|value| {
         !["sedentary", "light", "moderate", "active", "very_active"].contains(&value)
     }) {
         return Err(CommandError::validation("Mức vận động không hợp lệ"));
@@ -977,6 +981,16 @@ mod tests {
         assert_eq!(error.code, "validation_error");
         assert_eq!(documents::get(&db.0, "workouts").unwrap(), None);
         assert_eq!(documents::pending_outbox_count(&db.0), 0);
+    }
+
+    #[test]
+    fn profile_fields_cannot_be_omitted() {
+        let mut input = valid_profile("Minh");
+        input.weight_kg = None;
+        assert!(validate(input).is_err());
+        let mut input = valid_profile("Minh");
+        input.sex = None;
+        assert!(validate(input).is_err());
     }
 
     #[test]

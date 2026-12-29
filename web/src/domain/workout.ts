@@ -168,11 +168,11 @@ export function recordSet(session: WorkoutSession, set: CompletedSet): WorkoutSe
   }
 
   if (target.reps !== undefined) {
-    if (!Number.isInteger(set.reps) || set.reps! < 1 || set.durationSeconds !== undefined) {
+    if (!Number.isInteger(set.reps) || set.reps! < 1 || set.reps! > 10000 || set.durationSeconds !== undefined) {
       throw new Error('Bài theo số lần cần reps thực tế hợp lệ');
     }
   } else if (target.durationSeconds !== undefined) {
-    if (!Number.isInteger(set.durationSeconds) || set.durationSeconds! < 1 || set.reps !== undefined) {
+    if (!Number.isInteger(set.durationSeconds) || set.durationSeconds! < 1 || set.durationSeconds! > 86400 || set.reps !== undefined) {
       throw new Error('Bài theo thời lượng cần số giây thực tế hợp lệ');
     }
   } else {

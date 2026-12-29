@@ -6,6 +6,17 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+async function completeProfile(page, name) {
+  await page.getByLabel('Tên hiển thị').fill(name);
+  await page.getByLabel('Tuổi').fill('30');
+  await page.getByLabel('Giới tính sinh học').selectOption('male');
+  await page.getByLabel('Chiều cao (cm)').fill('170');
+  await page.getByLabel('Cân nặng (kg)').fill('70,5');
+  await page.getByLabel('Mức vận động').selectOption('moderate');
+  await page.getByLabel('Mục tiêu chính').selectOption('maintain');
+  await page.getByRole('button', { name: 'Bắt đầu' }).click();
+}
+
 const db = await testDatabase();
 const child = spawn(
   process.execPath,
@@ -41,8 +52,7 @@ try {
   await page.getByText('Đã đồng bộ', { exact: true }).waitFor();
   await context.setOffline(true);
   await page.reload();
-  await page.getByLabel('Tên hiển thị').fill('Offline test');
-  await page.getByRole('button', { name: 'Bắt đầu' }).click();
+  await completeProfile(page, 'Offline test');
   await page.getByRole('button', { name: 'Cài đặt', exact: true }).waitFor();
   await page.reload();
   await page.getByRole('button', { name: 'Cài đặt', exact: true }).waitFor();
@@ -62,6 +72,7 @@ try {
   const { version, documents } = await read();
   const key = 'workoutsmart.web.profile.v1';
   assert.equal(JSON.parse(documents[key]).displayName, 'Offline test');
+  assert.equal(JSON.parse(documents[key]).weightKg, 70.5);
   const changes = {
     [key]: JSON.stringify({ ...JSON.parse(documents[key]), displayName: 'Remote test' }),
   };
@@ -103,8 +114,7 @@ try {
   });
   await native.goto(base);
   await native.getByText('Dùng offline trước', { exact: true }).click();
-  await native.getByLabel('Tên hiển thị').fill('Guest');
-  await native.getByRole('button', { name: 'Bắt đầu' }).click();
+  await completeProfile(native, 'Guest');
   await native.getByRole('button', { name: 'Mở điều hướng', exact: true }).waitFor();
   await native.reload();
   await native.getByRole('button', { name: 'Mở điều hướng' }).waitFor(); assert.ok(snapshot.includes('Guest'));

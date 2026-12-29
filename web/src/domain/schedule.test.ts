@@ -1,6 +1,8 @@
 import {
   addExerciseToDay,
   archiveCustomExercise,
+  restoreCustomExercise,
+  removePlannedExercise,
   attachExerciseMedia,
   cancelCampaign,
   createCampaign,
@@ -150,4 +152,21 @@ test('managed media can only attach to active custom exercise',()=>{
   state=attachExerciseMedia(state,custom.id,`media-${'a'.repeat(64)}`);
   expect(state.library.find(item=>item.id===custom.id)?.mediaId).toBe(`media-${'a'.repeat(64)}`);
   expect(()=>attachExerciseMedia(state,'push-up',`media-${'b'.repeat(64)}`)).toThrow('tùy chỉnh');
+});
+
+test('removing from a day and removing from the library are independent and reversible',()=>{
+ const input={name:'Hip thrust',equipment:'Tạ',muscleGroup:'Mông',measureType:'reps' as const};
+ const base=createCustomExercise(initialSchedule(),input);
+ const id=base.library[0].id;
+ const scheduled=addExerciseToDay(addExerciseToDay(base,1,id),2,id);
+ const removed=removePlannedExercise(scheduled,1,0);
+ expect(removed.defaultWeek.days[1].exercises).toHaveLength(0);
+ expect(removed.defaultWeek.days[2].exercises).toHaveLength(1);
+ expect(removed.library).toEqual(base.library);
+ expect(()=>removePlannedExercise(removed,1,0)).toThrow();
+ const archived=archiveCustomExercise(scheduled,id);
+ expect(archived.defaultWeek).toEqual(scheduled.defaultWeek);
+ expect(filterExercises(archived.library,{})).toHaveLength(0);
+ expect(restoreCustomExercise(archived,id)).toEqual(scheduled);
+ expect(()=>restoreCustomExercise(createCustomExercise(archived,input),id)).toThrow('đã tồn tại');
 });

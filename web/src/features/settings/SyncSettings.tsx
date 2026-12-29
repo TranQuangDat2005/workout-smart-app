@@ -1,3 +1,4 @@
+import ValidatedForm from '../../components/ValidatedForm';
 import { FormEvent, useEffect, useState } from 'react';
 import { configureSync, disableSync, getSyncStatus, importSyncRecovery, isNativeSync, pickSyncFolder, retireSyncDevice, runSyncNow, SyncStatus } from '../../desktop/sync';
 
@@ -6,6 +7,7 @@ export default function SyncSettings() {
   const [status, setStatus] = useState<SyncStatus>();
   const [folder, setFolder] = useState('');
   const [passphrase, setPassphrase] = useState('');
+  const [recoveryPassword,setRecoveryPassword]=useState('');
   const [packageJson, setPackageJson] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -49,16 +51,20 @@ export default function SyncSettings() {
       {status?.lastErrorCode && <p role="status">Lỗi gần nhất: {status.lastErrorCode}</p>}
       <button className="primary" disabled={busy || !status?.manualSyncAvailable} onClick={() => act(runSyncNow)}>Đồng bộ ngay</button>
     </section>
-    <section className="panel"><h2>Cấu hình thư mục và recovery</h2><form onSubmit={submit}>
+    <section className="panel"><h2>Cấu hình thư mục và recovery</h2><ValidatedForm onSubmit={submit}>
       <label>Thư mục đã chọn<input value={folder} readOnly required placeholder="Chưa chọn thư mục" /></label>
       <button type="button" className="secondary" disabled={busy} onClick={chooseFolder}>Chọn thư mục…</button>
-      <label>Mật khẩu recovery<input type="password" minLength={12} required autoComplete="new-password" value={passphrase} onChange={event => setPassphrase(event.target.value)} /><small className="hint">Ít nhất 12 ký tự. Ứng dụng không lưu mật khẩu này.</small></label>
+      <label>Mật khẩu recovery<input type="password" minLength={12} required autoComplete="new-password" value={passphrase} onChange={event => setPassphrase(event.target.value)} /></label><small className="hint">Ít nhất 12 ký tự. Ứng dụng không lưu mật khẩu này.</small>
       <button className="primary" disabled={busy || !folder}>Bật đồng bộ</button>
-    </form></section>
+    </ValidatedForm></section>
     <section className="panel"><h2>Nhập gói recovery trên thiết bị mới</h2>
-      <label>JSON recovery<textarea value={packageJson} onChange={event => setPackageJson(event.target.value)} /></label>
-      <label>Mật khẩu recovery<input type="password" minLength={12} value={passphrase} onChange={event => setPassphrase(event.target.value)} /></label>
-      <button className="secondary" disabled={busy || !packageJson || passphrase.length < 12} onClick={() => act(async () => { await importSyncRecovery(packageJson, passphrase); setPackageJson(''); setPassphrase(''); })}>Nhập khóa recovery</button>
+      <ValidatedForm check={()=>{
+        try{const parsed=JSON.parse(packageJson); if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))return;}catch{/* Show localized feedback below. */}
+        return {name:'recovery',message:'Dán nội dung gói JSON hợp lệ.'};
+      }} onSubmit={()=>void act(async()=>{await importSyncRecovery(packageJson,recoveryPassword);setPackageJson('');setRecoveryPassword('');})}>
+      <label>JSON recovery<textarea name="recovery" required spellCheck={false} value={packageJson} onChange={event => setPackageJson(event.target.value)} /></label>
+      <label>Mật khẩu mở gói recovery<input required type="password" autoComplete="off" minLength={12} value={recoveryPassword} onChange={event=>setRecoveryPassword(event.target.value)}/></label>
+      <button className="secondary" disabled={busy}>Nhập khóa recovery</button></ValidatedForm>
     </section>
     {status?.devices?.length ? <section className="panel"><h2>Thiết bị trong nhóm</h2><ul>{status.devices.map(device => <li key={device.deviceId}>
       <strong>{device.displayName}</strong> <span className="muted">{device.deviceId}{device.isLocal ? ' · Thiết bị này' : ''} · {device.status}</span>

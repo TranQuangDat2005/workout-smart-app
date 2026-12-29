@@ -100,3 +100,8 @@ Người tập muốn chỉnh sửa thông tin bài tập do chính mình tạo,
 - Media upload chỉ áp dụng cho bài tập cá nhân; kho hệ thống vẫn dùng `exercises-dataset/`.
 - Lưu media local (thư mục cấu hình) cho MVP; có thể nâng cấp S3 sau.
 - Rule Engine v1 không thay đổi bảng luật; chỉ mở rộng nguồn dữ liệu ứng viên để bao gồm bài tập cá nhân của User.
+
+### Bổ sung UX kho và lịch tuần
+- Khi người dùng chọn Xóa khỏi kho trên bài tự tạo, hệ thống phải ẩn bài khỏi danh sách và các lần chọn mới, giữ lịch hiện có và lịch sử, đồng thời cho hoàn tác và khôi phục từ Đã xóa.
+- Nếu tên bài đã được dùng lại, hệ thống phải báo trùng và giữ nguyên dữ liệu đến khi người dùng xử lý tên trùng.
+- Khi người dùng xác nhận gỡ một bài trên lịch tuần, hệ thống chỉ bỏ đúng vị trí đã chọn, không xóa bài trong kho, buổi đang tập hay lịch sử.

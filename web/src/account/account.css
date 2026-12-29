@@ -7,7 +7,93 @@
   padding: var(--space-8) var(--space-16);
   border-bottom: 1px solid var(--border-dark);
   background: var(--near-black);
-  font-size: .875rem;
+  font-size: 0.875rem;
 }
-.web-account span { min-width: 0; overflow-wrap: anywhere; }
-.web-account button { padding: var(--space-8) var(--space-12); }
+.web-account span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.web-account button {
+  padding: var(--space-8) var(--space-12);
+}
+
+.account-entry.local-page {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 45% 12%, #103229 0, transparent 53%), #090f0e;
+  min-height: 100dvh;
+  padding: 20px;
+}
+.account-entry .local-card {
+  width: min(100%, 446px);
+  border: 1px solid #2a4037;
+  border-radius: 22px;
+  background: #111a18;
+  padding: clamp(20px, 5vw, 36px);
+  box-shadow: 0 20px 64px #0004;
+}
+.account-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.6px;
+  margin-bottom: 28px;
+}
+.account-brand i {
+  color: #38e9aa;
+  background: #14382e;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+}
+.account-entry .local-card h1 {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -1px;
+  margin-bottom: 8px;
+}
+.account-caption,
+.account-link {
+  font-size: 14px;
+  color: #a4bab2;
+  line-height: 1.55;
+  margin: 0 0 24px;
+}
+.account-entry .local-card input {
+  background: #0b1210;
+  border-color: #334940;
+  border-radius: 10px;
+  min-height: 46px;
+  font-size: 16px;
+}
+.account-entry .local-card label {
+  font-size: 14px;
+  color: #d5e4dc;
+}
+.account-entry .local-card button {
+  border-radius: 10px;
+  width: 100%;
+  font-size: 14px;
+}
+.account-link {
+  display: block;
+  text-align: center;
+  margin: 22px 0 0;
+  color: #70e7bd;
+}
+@media (min-width: 1181px) {
+  .web-account {
+    height: 60px;
+  }
+  .web-account ~ .premium-shell .premium-sidebar,
+  .web-account ~ .premium-shell .assistant-panel {
+    height: calc(100dvh - 60px);
+  }
+  .web-account ~ .premium-shell {
+    min-height: calc(100dvh - 60px);
+  }
+}

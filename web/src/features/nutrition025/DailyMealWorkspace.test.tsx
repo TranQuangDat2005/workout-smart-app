@@ -53,6 +53,8 @@ test('runs daily target, usage toggle, quantity re-entry and period navigation f
   expect((await listPantry025())[0].stockMg).toBe('300000');
   expect(screen.queryByText('Tùy chọn khác')).toBeNull();
   const currentDate = (screen.getByLabelText('Ngày') as HTMLInputElement).value;
+  fireEvent.change(screen.getByLabelText('Ngày'),{target:{value:''}});
+  expect((screen.getByLabelText('Ngày') as HTMLInputElement).value).toBe(currentDate);
   const currentMeal = (await getDaily025(currentDate)).plan?.meals[0];
   expect(currentMeal).toBeTruthy();
   const stateOperationId = crypto.randomUUID();
@@ -119,7 +121,7 @@ test('previews multiple days, toggles usage and hides unplanned recording', asyn
   await user.click(screen.getByRole('button',{name:'Xem trước'}));
   expect(await screen.findByLabelText('Bản xem trước thực đơn')).toBeTruthy();
   expect((await screen.findAllByText('Thiếu trong kho')).length).toBe(2);
-  fireEvent.change(screen.getByLabelText(/Khối lượng dự kiến/u),{target:{value:'100'}});
+  fireEvent.change(screen.getByLabelText(/Khối lượng dự kiến/u),{target:{value:'100,000'}});
   await user.click(screen.getByRole('button',{name:'Thêm thực phẩm'}));
   expect(await screen.findByRole('heading',{name:'Gạo (100 g)'})).toBeTruthy();
 
@@ -139,7 +141,7 @@ test('previews multiple days, toggles usage and hides unplanned recording', asyn
   expect(screen.queryByText('Tùy chọn khác')).toBeNull();
 
   await user.click(screen.getByRole('button',{name:'Chọn từ kho'}));
-  await waitFor(()=>expect(screen.getByRole('alert').textContent).toContain('Gợi ý local'));
+  await waitFor(()=>expect(screen.getByRole('status').textContent).toContain('Đã chọn'));
 });
 
 test('offers an icon action to buy exactly the missing pantry amount', async () => {

@@ -1534,3 +1534,48 @@ Quyết định của User: trên web cho nhập khóa API và lưu trong `local
 ## 2026-12-12 — Giới hạn nhập thực phẩm lên 10.000 dòng
 
 Yêu cầu của User: nâng giới hạn dòng của file nhập thực phẩm từ 5.000 lên 10.000. Gate A: giới hạn nằm ở hai chỗ trong `web/src/domain/feature025/foodImport.ts`: `input.slice(headerIndex + 1, headerIndex + 5001)` cắt đầu vào nên các dòng sau không được parse, và một thông báo ở cuối; thông báo chỉ là cảnh báo, nút nhập không bị chặn; spec không nêu con số. Gate B: FR-025-UI-037, Feature 025 lên 2.5.9. Gate D: gom hai con số về hằng `maxRows = 10_000`; thêm test biên trong `foodImport.test.ts`. Test mới bắt được chỗ cắt thứ hai ngay ở lượt đầu, khi mới sửa thông báo thì vẫn còn 5.000 dòng. Gate E: lint/build PASS; Jest 35 suite/162 test PASS; Chromium dev server 22/22 và production server 22/22 PASS. Đo trên máy này bằng micro-benchmark, không gồm mạng và server: bản web lưu từng dòng bằng cách ghi lại cả danh sách, nên nhập 10.000 dòng gửi khoảng 17,1 GiB và riêng stringify/parse ở trình duyệt mất khoảng 87 giây; bản desktop ghi từng dòng native nên nhanh. Chưa tối ưu ghi theo lô, chờ User quyết. Chưa commit.
+
+## 2026-12-28 — Xem thử AI thật và thao tác xóa bài
+
+- Kiểm tra ban đầu cho thấy bản xem thử trả lời mô phỏng, kho chỉ có lưu trữ và lịch chưa có lệnh gỡ độc lập.
+- Bổ sung tiêu chí trong Feature 011. Xóa khỏi kho giữ nguyên bài cũ trong lịch và lịch sử, cho hoàn tác hoặc khôi phục. Gỡ khỏi một ngày chỉ sửa lịch tuần.
+- Bản xem thử chạy ở loopback, dùng client chung trong backend/web/assistant.mjs và khóa do người dùng cấp khi gửi. Bảng Kết nối AI trong chat dùng bộ nhớ tạm. Cài đặt web vẫn hỗ trợ khóa lưu trong trình duyệt. API tài khoản vẫn giữ giới hạn PostgreSQL.
+- TypeScript --noEmit đạt. Jest 36 bộ, 171 bài đạt. Đã thử bằng Edge việc nhập khóa tạm, gửi lỗi và giữ câu hỏi, tạo/xóa/hoàn tác/khôi phục bài, gỡ riêng trên lịch. Đã gọi đường API thực với chuỗi thử không hợp lệ. Chưa kiểm chứng phản hồi thành công với khóa cá nhân, chờ người dùng tự nhập trong ứng dụng. Chưa đóng gói hoặc push.
+
+## 2026-12-28 — Markdown, dữ liệu theo nhóm và xác nhận thay đổi trong chat
+
+- Kiểm tra đường gọi cho thấy bản thử chỉ chuyển câu hỏi hiện tại cho LLM và hiển thị Markdown dưới dạng văn bản. Cập nhật Feature 039 cho bốn nhóm quyền mặc định tắt và xác nhận theo từng thay đổi.
+- AssistantMarkdown dùng markdown-to-jsx, tắt HTML thô, ảnh ngoài và liên kết thực thi. CoachAccess, coachContext và coachEdit tạo bản tóm tắt có giới hạn, kiểm tra thao tác và hiển thị trước/sau. Lưu bằng các hàm nghiệp vụ của hồ sơ, lịch, kho và mục tiêu dinh dưỡng. Chỉnh hướng dẫn và giới hạn gói ngữ cảnh trên Node và Rust Sync.
+- Đã kiểm tra TypeScript, lint phần trợ lý, rustfmt, bản web Vite và 176/176 bài Jest. Đã kiểm tra payload bốn dịch vụ bằng transport thử. Edge 1440 và 375 px với phản hồi kiểm thử xác nhận Markdown, hủy, lưu bốn nhóm và tải lại. Bản thử chạy trên 127.0.0.1:5178 dùng API thật với khóa nhập trong ứng dụng. Chưa dùng khóa của người dùng để thử tạo đề xuất. Không push, không đóng gói native.
+
+## 2026-12-28 — Lập tuần, duyệt nhóm thay đổi và thêm dịch vụ AI
+
+- Gate A và B — Cập nhật specs/039-web-ai/spec.md. Chọn thay mẫu lịch lặp lại từ thứ hai đến chủ nhật. Chỉ gửi các nhóm người dùng đã chọn. Khi lập tuần cần quyền lịch và kho, có thể bật hồ sơ. Chỉ ghi sau khi người dùng duyệt cả nhóm.
+- Gate C — coachContext, coachEdit, AssistantPanel, CoachAccess và ChangeReview xử lý week và batch tối đa 40 thao tác. Kiểm tra dữ liệu trước khi lưu, so sánh lịch, mở cả tuần, giữ lại yêu cầu nếu đề xuất sai. Tách hàm dựng tài liệu trong profile, scheduleStore, meal025 để ghi chung qua writeItems rồi cập nhật Workspace.
+- Gate C — customAI, ConnectProvider, CustomProviderFields, storage, directAI, backend/web và clients/src-tauri/src/ai.rs hỗ trợ dịch vụ Chat Completions dùng Bearer qua HTTPS, khóa riêng trong bộ nhớ. Nhập URL hoặc tệp JSON OpenAPI 3 có máy chủ và POST tương thích. Backend web kiểm tra IPv4, dùng đúng địa chỉ đã xác minh, không chuyển hướng hoặc dùng khóa máy chủ cho dịch vụ tùy chỉnh.
+- Gate D — tsc --noEmit, ESLint phần thay đổi, rustfmt --check và git diff --check đạt. vite build vào thư mục kiểm tra ngoài repo đạt, còn cảnh báo chunk trên 500 kB. Jest --runInBand qua 185/185 bài trong 40 suite. Jest coverage nhóm 7 tệp tính năng đạt 95,01% dòng. node --experimental-test-coverage --test backend/web/custom-provider.test.mjs qua 5/5, custom-provider.mjs đạt 96,09% dòng. Đã thêm vào test:accounts. Chưa chạy tích hợp PostgreSQL và chưa biên dịch Rust.
+- Gate E — Edge 375 và 1440 px với dữ liệu mẫu, khóa giả và phản hồi mô phỏng trong trang kiểm thử. Đã thử nhập OpenAPI, kiểm tra nhóm gửi, so sánh lịch, mở và thu gọn tuần, hủy, duyệt một lần cho lịch và cân nặng, tải lại để kiểm tra. Bản thử 127.0.0.1:5178/#connect dùng dịch vụ thật khi người dùng nhập khóa. Chưa xác nhận phản hồi thành công với khóa thật. Chờ duyệt, không push hoặc đóng gói.
+
+## 2026-12-28 — SaaS và trang quản trị
+
+- Gate A và B — Theo yêu cầu mới của chủ sản phẩm, thêm specs/040-saas-admin/spec.md, mở rộng 038/039 và ADR 0005. Kiểm tra trạng thái Git, giới hạn cũ, API, luồng web và Sync. Phân quyền máy chủ, PostgreSQL riêng để thử, giữ luồng tự quản cũ ngoài chế độ SaaS.
+
+- Gate C — Thêm migration PostgreSQL 0003, saas.mjs, create-admin.mjs, API có kiểm tra vai trò, lưu khóa bằng AES-256-GCM gắn với dịch vụ và địa chỉ. Từ chối đổi đích ngầm khi chat. Tuần tự hóa cấp lượt trong PostgreSQL, khóa tài khoản thu hồi phiên. Compose bật SaaS theo mặc định. Tạo quản trị qua CLI riêng, không cấp quyền qua đăng ký. Thêm docs/saas-admin.md và hướng dẫn self-host.
+- Gate D — Thêm web/src/admin, trang đăng nhập, kho 9 bài cho tài khoản mới, chọn AI tự động và xem hạn mức trong chat. Kiểm thử qua node --test backend/web/*.test.mjs với PostgreSQL 17 portable tách riêng đạt 20/20, độ phủ dòng của saas.mjs 97,95%. Kiểm tra khóa phiên, hạn mức đồng thời, quyền, đổi provider, khóa dịch vụ, các migration. Jest --runInBand đạt 189/189 bài trong 41 suite, hai thành phần quản trị đạt 92,51% dòng. tsc --noEmit và ESLint đạt, còn 3 cảnh báo cũ của SyncApp. Vite build xuất ngoài repo thành công, cảnh báo chunk lớn hơn 500 kB.
+- Gate E — Kiểm tra Edge 1366 px và 375 px với hai phiên riêng, dịch vụ AI mô phỏng và PostgreSQL thật. Đã thử đặt model, gọi thử AI, đăng ký, chat, đổi hạn mức riêng và tổng, khóa, thu hồi phiên, mở khóa. Bản cục bộ cổng 5180 dùng khóa do chủ dịch vụ nhập, không nạp khóa thật trong kiểm thử. Kiểm tra HTTP 200 cho web và 401 cho API ẩn danh. Chưa thử model trả lời thật, chưa chạy Docker/VPS hay đóng gói APK/EXE. Chờ chủ sản phẩm duyệt bản cục bộ.
+
+## 2026-12-28 — Bắt buộc hoàn tất hồ sơ
+
+- Gate A và B — Tái hiện qua starterDocuments tạo hồ sơ chỉ có tên và mục tiêu, App mở workspace với mọi đối tượng và normalizeProfile bỏ qua trường thiếu. Cập nhật Feature 040, giữ giới hạn hiện có, bảo toàn dữ liệu cũ.
+
+- Gate C — Bỏ tạo hồ sơ trống trong starterDocuments, chỉ giữ kho khởi đầu. App dùng quy tắc chung ở web/src/domain/profileRules.ts khi mở hồ sơ, tạo, sửa và lưu. Hiển thị 7 trường bắt buộc, báo lỗi cạnh từng trường, hỗ trợ dấu phẩy và dấu chấm. API kiểm tra hồ sơ trước khi ghi và trước khi thành viên SaaS gọi AI. Dockerfile sao chép module dùng chung. Rust validate kiểm tra trường thiếu khi lưu, không thay migration hoặc xóa hồ sơ cũ.
+- Gate D — Node --test với PostgreSQL thử qua 20/20, kể cả gửi null qua API, không tăng phiên bản khi thất bại. Jest --runInBand qua 211/211. TypeScript và ESLint không lỗi, còn 3 cảnh báo cũ trong SyncApp. Vite build được, còn cảnh báo chunk trên 500 kB. Chưa biên dịch hoặc kiểm thử native.
+- Gate E — Edge 1366 và 375 px trên schema riêng đã kiểm tra đăng ký, 7 trường trống, sai phạm vi, dấu phẩy, tải lại, bổ sung hồ sơ cũ thiếu cân nặng và giữ nguyên tên, chiều cao. Bản thử 127.0.0.1:5180 trả HTTP 200 với form mới, API 401 khi chưa đăng nhập. Không push, không đóng gói.
+
+## Rà soát biểu mẫu thành viên và quản trị
+
+- Gate A và B — Dùng AST TypeScript kiểm tra toàn bộ JSX có form, ô nhập, chọn, trường nhiều dòng hoặc prompt. Đối chiếu 22 thành phần với kiểm tra khi lưu, các đặc tả 011, 022, 023, 025, 040 và tạo Feature 041. Phát hiện ép ô trống thành 0, xử lý ngày rỗng và khối lượng chưa lưu, thông báo lỗi ngoài vùng nhìn, hạn mức và cấu hình AI chưa thống nhất.
+
+- Gate C — Dùng ValidatedForm và fieldValidation cho các biểu mẫu. Kiểm tra trường bắt buộc, số thập phân, giới hạn, khóa, email, tệp, ngày và tổng macro. Tách dữ liệu đang sửa khỏi lượng thực phẩm đã lưu. Sửa quản lý hạn mức, model, thao tác xóa khóa và bảo vệ phiên bản cấu hình. Cập nhật web/scripts/test-offline.mjs theo hồ sơ bắt buộc.
+- Gate D — Jest 220/220 trong 42 bộ. Coverage theo câu lệnh của bốn module mới đạt 90–100%. Node --test 20/20 trên PostgreSQL cục bộ tách schema. TypeScript, Vite và ESLint không lỗi. Còn 3 cảnh báo trong SyncApp và cảnh báo kích thước chunk.
+- Gate E — Edge trên màn hình 1366 px và 375 px đã kiểm tra đăng ký, bổ sung hồ sơ cũ, chat với phản hồi mô phỏng, model trùng, hạn mức sai, lưu hạn mức, khóa và mở khóa thành viên. Kiểm thử offline qua tải lại, lưu, đồng bộ hai chiều và giải quyết xung đột với cầu nối Tauri mô phỏng. Bản thử 127.0.0.1:5180 trả nội dung mới và chặn API khi chưa đăng nhập. Người dùng yêu cầu push lên nhánh feature/intelligent-pt-nutrition để thử CI.

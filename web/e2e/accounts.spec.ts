@@ -1,9 +1,10 @@
 import {expect,test} from '@playwright/test';
-import {register} from './register';
+import { register, fillRequiredProfile } from './register';
 
 test('switching users hides the previous profile and another device restores it', async ({page,browser,baseURL}) => {
   const owner = await register(page);
   await page.getByLabel('Tên hiển thị').fill('Hồ sơ thứ nhất');
+  await fillRequiredProfile(page);
   await page.getByRole('button',{name:'Bắt đầu'}).click();
   await expect(page.getByText('Hồ sơ thứ nhất',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Đăng xuất'}).click();

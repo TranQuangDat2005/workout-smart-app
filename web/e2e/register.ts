@@ -11,3 +11,12 @@ export async function register(page:Page) {
   await page.getByLabel('Tên hiển thị').waitFor();
   return credentials;
 }
+
+export async function fillRequiredProfile(page:Page) {
+  await page.getByLabel('Tuổi').fill('30');
+  await page.getByLabel('Giới tính sinh học').selectOption('male');
+  await page.getByLabel('Chiều cao (cm)').fill('170');
+  await page.getByLabel('Cân nặng (kg)').fill('70');
+  await page.getByLabel('Mức vận động').selectOption('moderate');
+  await page.getByLabel('Mục tiêu chính').selectOption('maintain');
+}

@@ -37,3 +37,12 @@ test('reports when the browser refuses to store the key', () => {
   expect(readAiKey('a@example.test', 'groq')).toBe('');
   getItem.mockRestore();
 });
+
+test('a temporary chat key never reaches browser storage and can be removed',()=>{
+ const email='review@example.test';
+ saveAiKey(email,'groq','temporary-key',true);
+ expect(readAiKey(email,'groq')).toBe('temporary-key');
+ expect(localStorage.length).toBe(0);
+ removeAiKey(email,'groq');
+ expect(readAiKey(email,'groq')).toBe('');
+});

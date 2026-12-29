@@ -1,0 +1,155 @@
+.profile-page.local-page {
+  min-height: calc(100dvh - 60px);
+  background: radial-gradient(ellipse at 50% 0%, #103127, transparent 58%), #0b100f;
+  padding: 24px 16px;
+}
+.profile-setup.local-card {
+  border-radius: 20px;
+  border-color: #2a4138;
+  background: #111917;
+  max-width: 640px;
+  min-width: 0;
+  padding: clamp(18px, 4vw, 32px);
+  gap: 21px;
+}
+.profile-setup .eyebrow {
+  color: #4ee5b3;
+  font-weight: 650;
+  letter-spacing: 2px;
+  font-size: 11px;
+}
+.profile-setup.local-card h1 {
+  font-size: clamp(22px, 4.8vw, 29px);
+  font-weight: 660;
+  letter-spacing: -0.7px;
+  margin: 10px 0;
+}
+.profile-setup h2 {
+  font-size: 15px;
+  font-weight: 620;
+  margin: 4px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid #2c3d37;
+}
+.profile-setup .muted {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #afc2ba;
+}
+.profile-setup label {
+  display: grid;
+  gap: 7px;
+  color: #e2ede9;
+  font-size: 14px;
+}
+.profile-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.profile-setup.local-card :is(input:not([type='radio']), select) {
+  min-width: 0;
+  min-height: 46px;
+  font-size: 16px;
+  padding: 10px 11px;
+  background: #0b1210;
+  border-color: #374e45;
+  border-radius: 10px;
+}
+.profile-setup.local-card [aria-invalid='true']:is(input, select) {
+  border-color: #ff9986;
+}
+.profile-setup .field-issue {
+  display: block;
+  font-size: 13px;
+  color: #ffb7aa;
+  margin: 5px 0 0;
+  line-height: 1.45;
+}
+.profile-setup summary {
+  font-size: 14px;
+  color: #a5c4b7;
+  cursor: pointer;
+  padding-block: 6px;
+}
+.profile-setup label.choice {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+}
+.profile-setup .choice input {
+  width: 18px;
+  min-height: 18px;
+  margin-top: 2px;
+}
+.profile-actions {
+  display: flex;
+  gap: 12px;
+}
+.profile-actions button.primary {
+  flex: 1;
+}
+@media (max-width: 520px) {
+  .profile-setup .profile-pair:first-child {
+    grid-template-columns: 1fr;
+  }
+  .profile-setup .profile-pair {
+    gap: 13px 10px;
+  }
+  .profile-setup.local-card :is(input:not([type='radio']), select) {
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+  .profile-setup label {
+    font-size: 13px;
+  }
+  .profile-setup.local-card form {
+    gap: 13px;
+  }
+  .profile-page.local-page {
+    padding: 12px 10px;
+  }
+}
+
+.profile-setup .muted {
+  margin-bottom: 0;
+}
+@media (max-width: 520px) {
+  .web-account:has(+ .profile-page) {
+    gap: 6px;
+    padding: 8px 10px;
+    justify-content: space-between;
+  }
+  .web-account:has(+ .profile-page) span {
+    font-size: 12px;
+    flex: 1;
+    min-width: 50px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .web-account:has(+ .profile-page) button {
+    padding: 6px 9px;
+    min-height: 38px;
+    font-size: 12px;
+  }
+  .profile-setup.local-card {
+    gap: 15px;
+  }
+  .profile-setup.local-card form {
+    gap: 11px;
+  }
+  .profile-setup h2 {
+    padding-top: 12px;
+  }
+  .profile-setup .muted {
+    font-size: 13px;
+  }
+  .profile-setup.local-card :is(input:not([type='radio']), select) {
+    min-height: 44px;
+    padding-block: 9px;
+  }
+  .profile-setup summary {
+    padding-block: 4px;
+  }
+}

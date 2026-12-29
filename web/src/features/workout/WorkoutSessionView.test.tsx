@@ -72,7 +72,7 @@ test('rejects invalid pain without persisting a set', () => {
   render(<WorkoutSessionView initial={initial} library={library} onBack={jest.fn()} onFinish={jest.fn()} />);
   fireEvent.change(screen.getByLabelText('Mức đau'), { target: { value: '11' } });
   fireEvent.click(screen.getByRole('button', { name: 'Hoàn thành hiệp 1' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('RPE, RIR hoặc mức đau');
+  expect(screen.getByRole('alert')).toHaveTextContent('Mức đau · Nhập từ 0 đến 10.');
   expect(localStorage.getItem('workoutsmart.web.workout-sessions.v1')).toBeNull();
 });
 

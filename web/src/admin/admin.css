@@ -1,0 +1,460 @@
+.saas {
+  --s-line: #28342f;
+  --s-mint: #40e7ae;
+  --s-dim: #9aaeaa;
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+  min-height: 100dvh;
+  background: #0b100f;
+  color: #f0f6f3;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.saas * {
+  box-sizing: border-box;
+}
+.saas main {
+  padding: 40px clamp(20px, 4vw, 68px) 70px;
+  width: 100%;
+  max-width: 1330px;
+  margin: auto;
+  margin-block: 0;
+  min-width: 0;
+}
+.saas aside {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 34px 18px 24px;
+  background: #101615;
+  border-right: 1px solid var(--s-line);
+}
+.saas-brand,
+.saas button,
+.saas article > span,
+.saas-check,
+.saas-row,
+.saas-heading,
+.saas header,
+.saas-model {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.saas-brand {
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.6px;
+  margin: 0 9px 44px;
+}
+.saas i {
+  font-style: normal;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  width: 36px;
+  height: 36px;
+  color: var(--s-mint);
+  background: #14372c;
+}
+.saas svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.saas-brand svg {
+  width: 26px;
+  height: 26px;
+}
+.saas button {
+  background: #192320;
+  border: 1px solid #32403b;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  color: #e5efeb;
+  cursor: pointer;
+  font-weight: 560;
+  padding: 9px 14px;
+  min-height: 40px;
+  justify-content: center;
+}
+.saas button:hover {
+  background: #22332e;
+  border-color: #4c6b5f;
+}
+.saas button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.saas :focus-visible {
+  outline: 2px solid var(--s-mint);
+  outline-offset: 2px;
+}
+.saas aside button {
+  background: none;
+  border-color: transparent;
+  justify-content: flex-start;
+  width: 100%;
+  color: #b8c9c3;
+  margin: 4px 0;
+  gap: 12px;
+  font-size: 14px;
+  padding: 12px;
+}
+.saas button[aria-current='page'] {
+  color: var(--s-mint);
+  background: #123127;
+}
+.saas aside > small,
+.saas header small {
+  letter-spacing: 1.7px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #8da49c;
+}
+.saas aside > small {
+  margin: 0 14px 10px;
+}
+.saas footer {
+  margin-top: auto;
+  border-top: 1px solid var(--s-line);
+  padding-top: 10px;
+}
+.saas footer span {
+  display: block;
+  font-size: 12px;
+  color: var(--s-dim);
+  overflow-wrap: anywhere;
+  padding: 12px 14px 0;
+}
+.saas header,
+.saas-heading,
+.saas-model {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.saas header {
+  margin-bottom: 26px;
+}
+.saas h1,
+.saas h2,
+.saas p {
+  margin: 0;
+}
+.saas h1 {
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: -1px;
+  margin-top: 4px;
+}
+.saas h2 {
+  font-size: 18px;
+  letter-spacing: -0.4px;
+  overflow-wrap: anywhere;
+}
+.saas p,
+.saas small {
+  color: var(--s-dim);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.saas small {
+  display: block;
+  font-size: 12px;
+}
+.saas-stats,
+.saas-split,
+.saas-grid {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.saas-split {
+  grid-template-columns: 1.6fr 1fr;
+}
+.saas-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 20px;
+}
+.saas article {
+  background: #121a18;
+  border: 1px solid var(--s-line);
+  border-radius: 17px;
+  padding: 22px 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.saas article > span {
+  font-weight: 530;
+  color: #c4d4cd;
+  font-size: 13px;
+}
+.saas article > span svg,
+.saas .chosen small,
+.saas-model svg {
+  color: var(--s-mint);
+}
+.saas article b {
+  font-size: 32px;
+  font-weight: 650;
+  display: block;
+  margin: 10px 0 2px;
+  letter-spacing: -1px;
+}
+.saas em {
+  font-size: 16px;
+  color: var(--s-dim);
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.saas .saas-live,
+.saas .chosen {
+  background: linear-gradient(137deg, #123328, #111f1b);
+  border-color: #225844;
+}
+.saas-live h2 {
+  margin: 26px 0 5px;
+  font-size: 23px;
+}
+.saas-live p {
+  margin: 0 0 24px;
+}
+.saas-live {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+}
+.saas button.accent {
+  background: var(--s-mint);
+  border-color: transparent;
+  color: #08251b;
+  font-weight: 670;
+}
+.saas-live button {
+  margin-top: auto;
+}
+.saas button.accent:hover {
+  background: #75f4c8;
+}
+.saas-chart {
+  display: flex;
+  align-items: end;
+  justify-content: space-around;
+  gap: 5px;
+  height: 170px;
+  margin-top: 10px;
+  background: repeating-linear-gradient(to bottom, #26332d 0px, transparent 1px, transparent 38px);
+}
+.saas-chart > div {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.saas-chart i {
+  background: #268d70;
+  width: min(68%, 40px);
+  border-radius: 6px 6px 0 0;
+}
+.saas-chart div:last-child i {
+  background: var(--s-mint);
+}
+.saas-members section,
+.saas-model {
+  border-top: 1px solid var(--s-line);
+  padding: 14px 0;
+}
+.saas-members section:first-of-type,
+.saas-model {
+  margin-top: 15px;
+}
+.saas-members section:last-of-type {
+  padding-bottom: 0;
+}
+.saas-row {
+  gap: 14px;
+}
+.saas-row div {
+  flex: 1;
+  min-width: 0;
+}
+.saas-row span {
+  font-size: 13px;
+  color: #bed0c8;
+}
+.saas strong {
+  font-weight: 580;
+  overflow-wrap: anywhere;
+}
+.saas-grid h2 {
+  max-width: 100%;
+}
+.saas-grid article p {
+  margin: 6px 0 0;
+}
+.saas-model strong {
+  font-size: 13px;
+}
+.saas-limits {
+  max-width: 680px;
+}
+.saas-limits p {
+  margin-top: 10px;
+}
+.saas form {
+  display: grid;
+  gap: 16px;
+  margin-top: 22px;
+}
+.saas label {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  color: #c6d9d1;
+  min-width: 0;
+}
+.saas input,
+.saas select,
+.saas textarea {
+  background: #0a1210;
+  border: 1px solid #354941;
+  border-radius: 9px;
+  padding: 10px 12px;
+  min-height: 42px;
+  color: white;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+.saas input[type='search'] {
+  max-width: 270px;
+}
+.saas label.saas-check {
+  display: flex;
+}
+.saas input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  accent-color: var(--s-mint);
+}
+.saas .saas-inline {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  margin: 0;
+}
+.saas-inline small {
+  width: 100%;
+}
+.saas .warn,
+.saas [role='alert'] {
+  color: #ffb8ae;
+}
+.saas .saas-alert,
+.saas .saas-ok {
+  padding: 11px 16px;
+  border-radius: 9px;
+  margin-bottom: 18px;
+  background: #371e1c;
+}
+.saas .saas-ok {
+  background: #12372a;
+  color: #87e5bf;
+}
+.saas-mobile {
+  display: none;
+}
+@media (max-width: 980px) {
+  .saas {
+    display: block;
+  }
+  .saas aside {
+    height: auto;
+    position: static;
+    padding: 16px 18px 0;
+    border-bottom: 1px solid var(--s-line);
+  }
+  .saas nav,
+  .saas-mobile {
+    display: flex;
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .saas-mobile {
+    margin-top: 26px;
+  }
+  .saas-brand {
+    margin: 0;
+  }
+  .saas aside > small,
+  .saas footer,
+  .saas header small {
+    display: none;
+  }
+  .saas nav button {
+    justify-content: center;
+    margin-block: 12px;
+    padding: 10px 4px;
+  }
+  .saas main {
+    padding: 24px 18px 40px;
+  }
+}
+@media (max-width: 710px) {
+  .saas-stats,
+  .saas-grid,
+  .saas-split {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .saas article {
+    padding: 17px;
+  }
+  .saas-stats article {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .saas-stats article b {
+    grid-area: 1/2/3/3;
+    font-size: 23px;
+    margin: auto 0;
+  }
+  .saas nav button {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .saas header {
+    margin-bottom: 16px;
+  }
+  .saas-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 10px;
+  }
+  .saas-row button {
+    grid-area: 1/2/3/3;
+  }
+  .saas-row i {
+    display: none;
+  }
+  .saas input[type='search'] {
+    max-width: none;
+  }
+  .saas-chart small {
+    font-size: 10px;
+  }
+  .saas-live h2 {
+    margin-top: 12px;
+  }
+}

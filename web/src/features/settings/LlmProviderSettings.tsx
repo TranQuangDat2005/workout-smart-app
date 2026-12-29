@@ -1,7 +1,8 @@
+import ValidatedForm from '../../components/ValidatedForm';
 import {bridge} from '../../account/replica';
 import {askDirect} from '../../account/directAI';
-import { getAccountEmail, getWebAssistant, WebAssistantProvider } from '../../account/storage';
-import { readAiKey, removeAiKey, saveAiKey } from '../../account/aiKeys';
+import { managedAI, getAccountEmail, getWebAssistant, WebAssistantProvider } from '../../account/storage';
+import { hasTemporaryKey, readAiKey, removeAiKey, saveAiKey } from '../../account/aiKeys';
 import './web-ai-settings.css';
 import MaterialIcon from '../../components/MaterialIcon';
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useState } from 'react';
@@ -35,7 +36,7 @@ function ProviderGlyph({kind}:{kind:ProviderKind}){
 function validateDraft(input:SaveLlmProviderInput):string|undefined{
   if(!input.name.trim())return 'Tên provider không được để trống.';
   if(!input.modelId.trim())return 'Model ID không được để trống.';
-  try{const url=new URL(input.baseUrl);if(!['https:','http:'].includes(url.protocol))return 'Base URL phải dùng HTTP hoặc HTTPS.';}catch{return 'Base URL không hợp lệ.';}
+  try{const url=new URL(input.baseUrl);if(url.username||url.password||url.search||url.hash)return 'Không nhập tài khoản, khóa hoặc tham số trong URL.';if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))return 'Dùng HTTPS cho máy chủ ngoài thiết bị.';}catch{return 'Base URL không hợp lệ.';}
   return undefined;
 }
 
@@ -57,7 +58,7 @@ export default function LlmProviderSettings({onChanged,onOpenAssistant}:{onChang
 
   function clearMessages(){setError('');setNotice('');}
   async function runAction(run:()=>Promise<unknown>,message:string){setBusy(true);clearMessages();try{await run();await reload();setNotice(message);onChanged?.();return true;}catch(caught){setError((caught as Error).message);return false;}finally{setBusy(false);}}
-  async function saveInlineKey(provider:LlmProvider){const key=inlineKeys[provider.id]?.trim()??'';if(key.length<8){setError('API key phải có ít nhất 8 ký tự.');return;}try{await runAction(()=>setLlmCredential(provider.id,key),`Đã lưu API key cho ${provider.name}.`);}finally{setInlineKeys(current=>({...current,[provider.id]:''}));}}
+  async function saveInlineKey(provider:LlmProvider){const key=inlineKeys[provider.id]?.trim()??'';if(!/^[\x21-\x7e]{8,512}$/.test(key)){setError('Khóa API cần 8–512 ký tự và không chứa khoảng trắng.');return;}try{await runAction(()=>setLlmCredential(provider.id,key),`Đã lưu API key cho ${provider.name}.`);}finally{setInlineKeys(current=>({...current,[provider.id]:''}));}}
   function confirmInlineKey(event:KeyboardEvent<HTMLInputElement>,provider:LlmProvider){if(event.key==='Enter'){event.preventDefault();void saveInlineKey(provider);}}
   function saveWebKey(service:WebAssistantProvider){
     try{saveAiKey(getAccountEmail(),service.id,inlineKeys[service.id]?.trim()??'');}
@@ -78,6 +79,13 @@ export default function LlmProviderSettings({onChanged,onOpenAssistant}:{onChang
   function closeEditor(){setEditing(undefined);setApiKey('');clearMessages();}
 
   if(!native) {
+    const managed = managedAI();
+    if (managed) return <section className="panel llm-settings web-ai-settings">
+      <h2>WorkoutSmart AI</h2>
+      <p>{managed.providers[0] ? managed.providers[0].name+' · '+managed.providers[0].model : 'Chưa có dịch vụ AI trực tuyến.'}</p>
+      <p>Hôm nay đã dùng {managed.used} / {managed.limit} lượt. Hạn mức làm mới lúc 07:00 giờ Việt Nam.</p>
+      <p>Dịch vụ do WorkoutSmart cung cấp. Bạn chọn dữ liệu gửi đi ngay trong ô chat và duyệt từng đề xuất trước khi lưu.</p>
+    </section>;
     const services = getWebAssistant()?.providers;
     const email = getAccountEmail();
     const configured = services?.some(service=>service.configured);
@@ -93,17 +101,17 @@ export default function LlmProviderSettings({onChanged,onOpenAssistant}:{onChang
             const own=readAiKey(email,service.id).length>0;
             return <li key={service.id}>
               <div className="web-ai-provider-status"><strong>{service.name}</strong><small>{service.model}</small>
-                <span>{own ? bridge?'Đã bật · khóa cá nhân':'Đang dùng khóa của bạn trên trình duyệt này' : service.configured ? 'Đã cấp khóa' : 'Chưa cấp khóa'}</span></div>
+                <span>{own ? hasTemporaryKey(email,service.id)&&!bridge?'Chỉ dùng trong phiên này':bridge?'Đã bật · khóa cá nhân':'Đang dùng khóa của bạn trên trình duyệt này' : service.configured ? 'Đã cấp khóa' : 'Chưa cấp khóa'}</span></div>
               {bridge&&own&&<button type="button" className="secondary" disabled={busy} onClick={()=>{if(confirm('Gửi câu hỏi thử đến '+service.name+'? Dịch vụ có thể tính phí.'))void runAction(()=>askDirect(service.id,readAiKey(email,service.id),'Trả lời ngắn gọn: OK'),service.name+' đã phản hồi.')}}>Thử kết nối</button>}
               {own ? <button type="button" className="secondary" onClick={()=>clearWebKey(service)}>{bridge?"Xóa khóa":"Xóa khóa đã lưu"}</button>
-                : <div className="web-ai-key-entry">
-                  <label className="field">Khóa API {service.name}<input aria-label={`Khóa API ${service.name}`} type="password" autoComplete="off" spellCheck={false} maxLength={512} value={inlineKeys[service.id]??''} onChange={event=>setInlineKeys(current=>({...current,[service.id]:event.target.value}))}/></label>
-                  <button type="button" className="secondary" onClick={()=>saveWebKey(service)}>{bridge?"Bật AI":"Lưu khóa"}</button>
-                </div>}
+                : <details className="add-key"><summary>{service.configured?"Dùng khóa riêng":"Kết nối"}</summary><ValidatedForm className="web-ai-key-entry" onSubmit={event=>{event.preventDefault();saveWebKey(service)}}>
+                  <label className="field">Khóa API {service.name}<input aria-label={`Khóa API ${service.name}`} type="password" data-api-key="" required autoComplete="off" spellCheck={false} maxLength={512} value={inlineKeys[service.id]??''} onChange={event=>setInlineKeys(current=>({...current,[service.id]:event.target.value}))}/></label>
+                  <button className="secondary">{bridge?"Bật AI":"Lưu khóa"}</button>
+                </ValidatedForm></details>}
             </li>;
           })}
         </ul>
-        {bridge ? <p>Khóa cá nhân chỉ nằm trong bộ nhớ đến khi bạn đóng hoặc tải lại ứng dụng. Chọn dịch vụ trong Trợ lý AI. Khi không có mạng, bạn vẫn dùng được các lệnh ngoại tuyến.</p> : <p>Khóa của bạn được lưu trong trình duyệt này cho tài khoản {email} và gửi kèm mỗi câu hỏi; máy chủ không lưu và không đồng bộ sang thiết bị khác. Khi có khóa của bạn, nó được dùng thay cho khóa do máy chủ cấp.</p>}
+        {bridge ? <p>Khóa cá nhân chỉ nằm trong bộ nhớ đến khi bạn đóng hoặc tải lại ứng dụng. Chọn dịch vụ trong Trợ lý AI. Khi không có mạng, bạn vẫn dùng được các lệnh ngoại tuyến.</p> : <p>Khóa nhập ở đây được lưu trong trình duyệt này cho tài khoản {email} và gửi kèm mỗi câu hỏi; máy chủ không lưu và không đồng bộ sang thiết bị khác. Khi có khóa của bạn, nó được dùng thay cho khóa do máy chủ cấp.</p>}
       </> : <p>Cấu hình nhà cung cấp cá nhân chỉ khả dụng trong ứng dụng desktop.</p>}
     </section>;
   }
@@ -112,17 +120,17 @@ export default function LlmProviderSettings({onChanged,onOpenAssistant}:{onChang
     <div className="llm-subpage-nav"><button type="button" className="llm-ghost-button" onClick={closeEditor} aria-label="Quay lại LLM Providers"><MaterialIcon name="chevron_left"/> <span>LLM Providers</span></button></div>
     <div className="llm-subpage-heading"><ProviderGlyph kind={editing.kind}/><div><h2 id="llm-editor-title">{editing.id?editing.name:`Thêm ${catalog[editing.kind].name}`}</h2><p>{catalog[editing.kind].description}</p></div></div>
     {error&&<p role="alert" className="error">{error}</p>}
-    <form className="llm-provider-form" onSubmit={saveProvider}>
+    <ValidatedForm className="llm-provider-form" onSubmit={saveProvider}>
       <div className="llm-form-row"><div><label htmlFor="llm-provider-kind">Loại provider</label><p>Protocol dùng để giao tiếp với endpoint.</p></div><select id="llm-provider-kind" value={editing.kind} disabled={Boolean(editing.id)} onChange={event=>setEditing(createDraft(event.target.value as ProviderKind))}>{Object.entries(catalog).map(([value,item])=><option value={value} key={value}>{item.name}</option>)}</select></div>
       <div className="llm-form-row"><div><label htmlFor="llm-provider-name">Tên provider</label><p>Tên hiển thị trong Settings và model selector.</p></div><input id="llm-provider-name" required maxLength={80} value={editing.name} onChange={event=>setEditing({...editing,name:event.target.value})}/></div>
       <div className="llm-form-row"><div><label htmlFor="llm-base-url">API URL</label><p>Remote endpoint phải dùng HTTPS; HTTP chỉ dành cho loopback local.</p></div><input id="llm-base-url" required type="url" maxLength={2048} value={editing.baseUrl} onChange={event=>setEditing({...editing,baseUrl:event.target.value})}/></div>
       <div className="llm-form-row"><div><label htmlFor="llm-model-id">Model ID</label><p>Model mặc định của provider này.</p></div><div className="llm-field-stack"><input id="llm-model-id" required maxLength={200} list="provider-models" value={editing.modelId} onChange={event=>setEditing({...editing,modelId:event.target.value})}/><datalist id="provider-models">{selected?.models.map(model=><option value={model.modelId} key={model.modelId}>{model.displayName}</option>)}</datalist>{editing.id&&<button type="button" className="llm-outlined-button" disabled={busy} onClick={()=>void runAction(()=>discoverLlmModels(editing.id!),'Đã cập nhật model catalog.')}>Tải danh sách model</button>}</div></div>
-      {editing.credentialRequired&&<div className="llm-form-row"><div><label htmlFor="llm-api-key">API key</label><p>{editing.id?'Để trống để giữ key hiện tại.':'Key được lưu trong Windows Credential Manager.'}</p></div><input id="llm-api-key" aria-label="API key provider" type="password" autoComplete="off" placeholder="xxxxxxxxxxxxxxxxxxxx" value={apiKey} onChange={event=>setApiKey(event.target.value)}/></div>}
+      {editing.credentialRequired&&<div className="llm-form-row"><div><label htmlFor="llm-api-key">API key</label><p>{editing.id?'Để trống để giữ key hiện tại.':'Key được lưu trong Windows Credential Manager.'}</p></div><input id="llm-api-key" data-api-key="" maxLength={512} aria-label="API key provider" type="password" autoComplete="off" placeholder="xxxxxxxxxxxxxxxxxxxx" value={apiKey} onChange={event=>setApiKey(event.target.value)}/></div>}
       <div className="llm-form-row"><div><span className="llm-field-label">Trạng thái</span><p>Provider đã tắt sẽ không xuất hiện trong model selector.</p></div><label className="llm-checkbox"><input type="checkbox" checked={editing.enabled} onChange={event=>setEditing({...editing,enabled:event.target.checked})}/><span>Bật provider</span></label></div>
       <div className="llm-form-row"><div><span className="llm-field-label">Model mặc định</span><p>Dùng provider này khi mở cuộc trò chuyện mới.</p></div><label className="llm-checkbox"><input type="checkbox" checked={editing.isDefault} onChange={event=>setEditing({...editing,isDefault:event.target.checked})}/><span>Đặt làm mặc định</span></label></div>
       {editing.id&&<div className="llm-provider-utilities"><button type="button" className="llm-outlined-button" disabled={busy||!editing.enabled||Boolean(selected?.credentialRequired&&!selected.configured)} onClick={()=>void runAction(()=>testLlmProvider(editing.id!),'Kết nối thành công.')}>Kiểm tra kết nối</button><button type="button" className="llm-danger-button" disabled={busy} onClick={()=>{if(window.confirm(`Xóa provider ${editing.name}?`))void runAction(()=>deleteLlmProvider(editing.id!),`Đã xóa provider ${editing.name}.`).then(deleted=>{if(deleted)setEditing(undefined);});}}>Xóa provider</button></div>}
       <div className="llm-form-actions"><button type="button" className="llm-ghost-button" onClick={closeEditor}>Hủy</button><button className="llm-filled-button" disabled={busy}>{busy?'Đang lưu…':'Lưu provider'}</button></div>
-    </form>
+    </ValidatedForm>
   </section>;
 
   return <section className="panel llm-settings" aria-labelledby="llm-settings-title">

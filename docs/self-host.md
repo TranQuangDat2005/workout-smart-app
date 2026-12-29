@@ -2,6 +2,8 @@
 
 Bản này dành cho Linux x86_64 có systemd. GitHub Actions build image Linux amd64 nên laptop chỉ cần chạy Docker. Cùng cấu hình hoạt động trên VPS. Máy cần bật và có mạng khi sử dụng. Thử truy cập sau khi đóng nắp và sau một lần khởi động lại. Cấu hình máy không ngủ khi cắm điện, giữ thông gió và theo dõi dung lượng ổ đĩa.
 
+Khi chạy dịch vụ cho nhiều thành viên, đọc [hướng dẫn SaaS và quản trị](saas-admin.md) để đặt khóa chủ và tạo tài khoản quản trị.
+
 ## 1. Chuẩn bị máy chủ
 
 Cài [Docker Engine và Compose plugin trên Ubuntu](https://docs.docker.com/engine/install/ubuntu/), Git, OpenSSL và util-linux. Dùng Docker Engine 28 trở lên và Compose hỗ trợ --wait. Dùng thư mục /opt/workoutsmart do root quản lý vì các timer chạy bằng root. Các lệnh sau chạy trong shell quản trị trên laptop. Chỉ dùng mã đã xem xét. Với repo riêng, dùng deploy key chỉ đọc hoặc sao chép mã qua máy tin cậy.
@@ -59,7 +61,7 @@ TUNNEL_TOKEN=THAY_BANG_TOKEN_THAT
 
 Thêm Published application route, ví dụ `fit.example.com`, loại HTTP, URL `app:8080`. Đây là tên dịch vụ trong mạng Docker. Bật chuyển hướng HTTPS tại Cloudflare và bỏ qua cache cho /api/* nếu dùng quy tắc cache tùy chỉnh. Tunnel tạo kết nối ra ngoài nên dùng được sau CGNAT. Không cần IP tĩnh hoặc mở cổng router.
 
-**Lưu ý về quyền truy cập** Ứng dụng cho phép khách tự đăng ký. Nếu chỉ dùng cá nhân, cấu hình Cloudflare Access giới hạn email trước khi công khai. Để trống khóa AI của máy chủ nếu không muốn chia sẻ chi phí với người đăng ký. Token Tunnel chỉ lưu trong .env. Không chia sẻ kết quả docker compose config có chứa bí mật.
+**Lưu ý về quyền truy cập** Ứng dụng cho phép khách tự đăng ký. Nếu chỉ dùng cá nhân, cấu hình Cloudflare Access giới hạn email trước khi công khai. Trong chế độ SaaS, các tài khoản được dùng dịch vụ AI mặc định theo hạn mức. Tắt dịch vụ hoặc đặt hạn mức tổng bằng 0 để dừng cấp lượt. Token Tunnel chỉ lưu trong .env. Không chia sẻ kết quả docker compose config có chứa bí mật.
 
 ```bash
 bash deploy/update.sh

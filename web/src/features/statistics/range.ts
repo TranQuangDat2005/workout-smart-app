@@ -27,7 +27,12 @@ export function presetRange(preset: Exclude<RangePreset, 'custom'>, today = new 
 }
 
 export function isValidRange({ from, to }: StatsWindow): boolean {
-  return Boolean(from && to && from <= to);
+  const calendarDate = (s: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || s.startsWith('0000')) return false;
+    const date = new Date(s + 'T00:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === s;
+  };
+  return from <= to && calendarDate(from) && calendarDate(to);
 }
 
 /** Range selection shared by both statistics pages. */

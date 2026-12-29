@@ -27,7 +27,7 @@ test('does not persist repeatedly when campaign rollover has no transition', asy
   save.mockRestore();
 });
 
-test('keeps the active workout available when the current schedule is empty', () => {
+test('keeps the active workout available when the current schedule is empty', async () => {
   const session = startSession({
     date: localDate(),
     title: 'Buổi đang tập',
@@ -40,6 +40,11 @@ test('keeps the active workout available when the current schedule is empty', ()
   fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục buổi tập' }));
 
   expect(screen.getByRole('heading', { name: 'Buổi đang tập' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Hoàn thành hiệp 1' }));
+  await screen.findByRole('button', { name: 'Hoàn thành hiệp 2' });
+  fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục buổi tập' }));
+  expect(screen.getByRole('button', { name: 'Hoàn thành hiệp 2' })).toBeInTheDocument();
 });
 
 test('shows Vietnamese workspace and persists an exercise in weekly schedule', async () => {
@@ -56,7 +61,7 @@ test('shows Vietnamese workspace and persists an exercise in weekly schedule', a
 test('creates, pauses and resumes an active campaign', async () => {
   render(<WorkoutWorkspace profile={profile} onEditProfile={jest.fn()} onProfileSaved={jest.fn()}/>);
   fireEvent.click(screen.getByRole('button',{name:'Lịch tập'}));
-  fireEvent.change(screen.getByPlaceholderText('Tên Campaign'),{target:{value:'Nền tảng'}});
+  fireEvent.change(screen.getByLabelText('Tên chiến dịch'),{target:{value:'Nền tảng'}});
   fireEvent.click(screen.getByRole('button',{name:'Thêm vào hàng đợi'}));
 
   fireEvent.click(await screen.findByRole('button',{name:'Tạm dừng'}));
@@ -69,10 +74,10 @@ test('reorders future queued campaigns and persists schema v2', async () => {
   render(<WorkoutWorkspace profile={profile} onEditProfile={jest.fn()} onProfileSaved={jest.fn()}/>);
   fireEvent.click(screen.getByRole('button',{name:'Lịch tập'}));
   fireEvent.change(screen.getByLabelText('Ngày bắt đầu Campaign'),{target:{value:'2099-01-01'}});
-  fireEvent.change(screen.getByPlaceholderText('Tên Campaign'),{target:{value:'A'}});
+  fireEvent.change(screen.getByLabelText('Tên chiến dịch'),{target:{value:'A'}});
   fireEvent.click(screen.getByRole('button',{name:'Thêm vào hàng đợi'}));
   await screen.findByRole('button',{name:'Đưa A lên'});
-  fireEvent.change(screen.getByPlaceholderText('Tên Campaign'),{target:{value:'B'}});
+  fireEvent.change(screen.getByLabelText('Tên chiến dịch'),{target:{value:'B'}});
   fireEvent.click(screen.getByRole('button',{name:'Thêm vào hàng đợi'}));
   fireEvent.click(await screen.findByRole('button',{name:'Đưa B lên'}));
 

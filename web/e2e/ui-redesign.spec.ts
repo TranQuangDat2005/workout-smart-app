@@ -1,10 +1,11 @@
-import { register } from './register';
+import { register, fillRequiredProfile } from './register';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
 
 async function onboard(page: Page) {
   await register(page);
   await page.getByLabel('Tên hiển thị').fill('Đạt');
+  await fillRequiredProfile(page);
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
   await expect(page.getByRole('heading', { name: 'Tổng quan hôm nay', exact: true })).toBeVisible();
 }
@@ -120,4 +121,3 @@ test('sign-in and registration separate the form from the alternate action', asy
     await page.getByRole('button',{name:'Đã có tài khoản'}).click();
   }
 });
-

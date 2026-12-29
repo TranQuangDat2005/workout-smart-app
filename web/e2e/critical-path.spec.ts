@@ -1,4 +1,4 @@
-import { register } from './register';
+import { register, fillRequiredProfile } from './register';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
@@ -10,6 +10,7 @@ test('onboarding, schedule mutation, reload persistence, and accessibility', asy
 
   await expect(page.getByRole('heading', { name: 'Thiết lập hồ sơ cá nhân' })).toBeVisible();
   await page.getByLabel('Tên hiển thị').fill('Gate E Browser');
+  await fillRequiredProfile(page);
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
 
   await expect(page.getByText('Gate E Browser', { exact: true })).toBeVisible();

@@ -108,7 +108,8 @@ export function resolveDay(state: ScheduleState, date: string): ResolvedDay {
 
 export function createCampaign(state: ScheduleState, name: string, startOn: string, durationWeeks: number): ScheduleState {
   dateParts(startOn);
-  if (!name.trim() || !Number.isInteger(durationWeeks) || durationWeeks<1 || durationWeeks>52) throw new Error('Campaign cần tên và thời lượng 1–52 tuần');
+  if (!name.trim() || name.trim().length>120) throw new Error('Tên chiến dịch cần từ 1 đến 120 ký tự');
+  if (!Number.isInteger(durationWeeks) || durationWeeks<1 || durationWeeks>52) throw new Error('Campaign cần tên và thời lượng 1–52 tuần');
   const campaign: Campaign = {
     id:crypto.randomUUID(),
     name:name.trim(),
@@ -252,6 +253,28 @@ export function archiveCustomExercise(state:ScheduleState,id:string,now=new Date
   return {...state,library:state.library.map(item=>item.id===id?{...item,archivedAt:now.toISOString()}:item)};
 }
 
+export function restoreCustomExercise(state: ScheduleState, id: string): ScheduleState {
+  const current = state.library.find(item => item.id === id);
+  if (!current || current.source !== 'custom') throw new Error('Không tìm thấy bài tập cá nhân');
+  if (!current.archivedAt) return state;
+  if (state.library.some(item => !item.archivedAt && item.name.toLocaleLowerCase('vi') === current.name.toLocaleLowerCase('vi'))) {
+    throw new Error('Tên bài tập đã tồn tại. Hãy đổi tên bài trong kho trước khi khôi phục.');
+  }
+  const restored = { ...current };
+  delete restored.archivedAt;
+  return { ...state, library: state.library.map(item => item.id === id ? restored : item) };
+}
+
+export function removePlannedExercise(state: ScheduleState, weekday: number, index: number): ScheduleState {
+  const defaultWeek = clone(state.defaultWeek);
+  const day = defaultWeek.days.find(item => item.weekday === weekday);
+  if (!day || !Number.isInteger(index) || index < 0 || index >= day.exercises.length) {
+    throw new Error('Vị trí bài tập không hợp lệ');
+  }
+  day.exercises.splice(index, 1);
+  return { ...state, defaultWeek };
+}
+
 export function attachExerciseMedia(state:ScheduleState,id:string,mediaId:string):ScheduleState {
   const current=state.library.find(item=>item.id===id);
   if(!current||current.source!=='custom'||current.archivedAt)throw new Error('Chỉ bài tập tùy chỉnh đang hoạt động mới nhận media');
@@ -275,8 +298,8 @@ export function updatePlannedExercise(state:ScheduleState,weekdayNumber:number,i
   if(!day||!current)throw new Error('Không tìm thấy planned exercise');
   const exercise=state.library.find(item=>item.id===current.exerciseId);
   if(!exercise||!Number.isInteger(patch.sets)||patch.sets<1||patch.sets>100||!Number.isInteger(patch.restSeconds)||patch.restSeconds<0||patch.restSeconds>3600)throw new Error('Target bài tập không hợp lệ');
-  if(exercise.measureType==='reps'&&(!Number.isInteger(patch.reps)||patch.reps!<1||patch.durationSeconds!==undefined))throw new Error('Bài theo số lần cần reps hợp lệ');
-  if(exercise.measureType==='duration'&&(!Number.isInteger(patch.durationSeconds)||patch.durationSeconds!<1||patch.reps!==undefined))throw new Error('Bài theo thời lượng cần số giây hợp lệ');
+  if(exercise.measureType==='reps'&&(!Number.isInteger(patch.reps)||patch.reps!<1||patch.reps!>10000||patch.durationSeconds!==undefined))throw new Error('Bài theo số lần cần reps hợp lệ');
+  if(exercise.measureType==='duration'&&(!Number.isInteger(patch.durationSeconds)||patch.durationSeconds!<1||patch.durationSeconds!>86400||patch.reps!==undefined))throw new Error('Bài theo thời lượng cần số giây hợp lệ');
   day.exercises[index]={exerciseId:current.exerciseId,...patch};
   return {...state,defaultWeek};
 }

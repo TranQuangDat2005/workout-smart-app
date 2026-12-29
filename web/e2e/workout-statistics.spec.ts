@@ -1,11 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
-import { register } from './register';
+import { register, fillRequiredProfile } from './register';
 
 async function completeOneSet(page: Page) {
   await register(page);
   await page.getByLabel('Tên hiển thị').fill('E2E Thống kê tập');
-  await page.getByLabel('Cân nặng (kg)').fill('70');
+  await fillRequiredProfile(page);
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
   await page.getByRole('button', { name: 'Kho bài tập' }).click();
   await page.getByLabel('Tên bài tập').fill('Chống đẩy');

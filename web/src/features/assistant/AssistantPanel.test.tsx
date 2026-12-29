@@ -69,3 +69,54 @@ test('switches, renames and archives local threads through typed IPC',async()=>{
   await waitFor(()=>expect(calls).toContain('archive_assistant_thread'));
 });
 
+
+test('Enter sends one message while multiline, repeated and composing keys preserve the draft',()=>{
+ const props = {profile, onProfileSaved:jest.fn(), onClose:jest.fn(), onOpenSettings:jest.fn()};
+ const {rerender}=render(<AssistantPanel {...props}/>);
+ const field=screen.getByLabelText('Tin nhắn cho trợ lý');
+ fireEvent.change(field,{target:{value:'TDEE của tôi'}});
+ for (const modifier of [{shiftKey:true},{isComposing:true},{keyCode:229},{repeat:true}]) {
+   fireEvent.keyDown(field,{key:'Enter',...modifier});
+   expect(field).toHaveValue('TDEE của tôi');
+ }
+ rerender(<AssistantPanel {...props} open={false}/>);
+ expect(screen.queryByRole('log')).toBeNull();
+ rerender(<AssistantPanel {...props}/>);
+ const reopened=screen.getByLabelText('Tin nhắn cho trợ lý');
+ expect(reopened).toHaveValue('TDEE của tôi');
+ fireEvent.keyDown(reopened,{key:'Enter'});
+ expect(reopened).toHaveValue('');
+ expect(screen.getAllByText('TDEE của tôi')).toHaveLength(1);
+ expect(screen.getByText(/TDEE ước tính/)).toBeInTheDocument();
+});
+
+test('the offline shortcut reads today from the schedule without a remote request',()=>{
+ render(<AssistantPanel profile={profile} day={{date:'2026-12-28',title:'Sức mạnh',source:'default',exercises:[{exerciseId:'plank',durationSeconds:30,sets:2,restSeconds:45}]}} exerciseLibrary={[{id:'plank',name:'Plank',measureType:'duration',muscleGroup:'Bụng',equipment:'Thảm'}]} onProfileSaved={jest.fn()} onClose={jest.fn()} onOpenSettings={jest.fn()}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Hôm nay tập gì?'}));
+ expect(screen.getByRole('log')).toHaveTextContent('Plank · 2 hiệp × 30 giây');
+});
+
+test('connects a provider from chat for this page only without sending until Enter',async()=>{
+  const email='connect@example.test';
+  attachAccount({email,version:0,documents:{},assistant:{providers:[
+    {id:'groq',name:'Groq',model:'openai/gpt-oss-20b',configured:false},
+    {id:'gemini',name:'Google Gemini',model:'gemini-3.1-flash-lite',configured:false},
+  ]}});
+  const fetcher=jest.fn().mockResolvedValue({ok:true,json:async()=>({text:'Trả lời thành công'})});
+  global.fetch=fetcher;
+  render(<AssistantPanel profile={profile} onProfileSaved={jest.fn()} onClose={jest.fn()} onOpenSettings={jest.fn()}/>);
+  fireEvent.change(screen.getByLabelText('Tin nhắn cho trợ lý'),{target:{value:'Xin chào'}});
+  fireEvent.click(screen.getByRole('button',{name:'Kết nối AI'}));
+  fireEvent.change(screen.getByLabelText('Nhà cung cấp và mô hình'),{target:{value:'gemini'}});
+  const field=screen.getByLabelText('Khóa API Google Gemini');
+  expect(field).toHaveAttribute('type','password');
+  fireEvent.change(field,{target:{value:'sample-valid-shape'}});
+  fireEvent.click(screen.getByRole('button',{name:'Dùng Google Gemini cho phiên này'}));
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(localStorage.length).toBe(0);
+  expect(screen.getByLabelText('Chế độ trả lời')).toHaveValue('gemini');
+  fireEvent.keyDown(screen.getByLabelText('Tin nhắn cho trợ lý'),{key:'Enter'});
+  expect(await screen.findByText('Trả lời thành công')).toBeInTheDocument();
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({email,prompt:'Xin chào',providerId:'gemini',apiKey:'sample-valid-shape'});
+  act(()=>removeAiKey(email,'gemini'));
+});

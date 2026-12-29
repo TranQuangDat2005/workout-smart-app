@@ -41,9 +41,12 @@ export default function FoodImportPanel({
   const [error, setError] = useState('');
 
   async function choose(file?: File) {
-    if (!file) return;
+    if (!file || busy) return;
+    setPreview(undefined);
+    setBusy(true);
     setNotice(''); setError('');
     try {
+      if (file.size === 0) throw new Error('Tệp trống. Hãy chọn tệp có dữ liệu thực phẩm.');
       if (file.size > MAX_FILE_SIZE) throw new Error('File vượt quá giới hạn 2 MiB.');
       const extension = file.name.split('.').pop()?.toLocaleLowerCase();
       const parsed = extension === 'xlsx'
@@ -63,6 +66,7 @@ export default function FoodImportPanel({
       setPreview(undefined);
       setError(String((caught as Error).message ?? caught));
     } finally {
+      setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
     }
   }
@@ -92,7 +96,7 @@ export default function FoodImportPanel({
     }
   }
 
-  return <details className="nutrition-import disclosure" open={Boolean(preview || notice || error)}>
+  return <details className="nutrition-import disclosure" open={Boolean(busy || preview || notice || error)}>
     <summary>Nhập từ CSV hoặc Excel</summary>
     <div className="nutrition-import-body">
       <div className="section-heading">
@@ -100,9 +104,9 @@ export default function FoodImportPanel({
       </div>
       <div className="import-actions">
         <a className="secondary button-with-icon" href="/mau-du-lieu-thuc-pham.csv" download>Tải tệp CSV mẫu</a>
-        <button type="button" className="secondary" onClick={() => inputRef.current?.click()}>Chọn file</button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => inputRef.current?.click()}>Chọn file</button>
       </div>
-      <input ref={inputRef} className="visually-hidden" type="file" aria-label="Chọn file thực phẩm" accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void choose(event.target.files?.[0])}/>
+      <input ref={inputRef} disabled={busy} className="visually-hidden" type="file" aria-label="Chọn file thực phẩm" accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void choose(event.target.files?.[0])}/>
       {notice && <p role="status" className="suggestion">{notice}</p>}
       {error && <p role="alert" className="error">{error}</p>}
       {preview && <div className="nutrition-import-preview">

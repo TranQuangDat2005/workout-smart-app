@@ -58,7 +58,8 @@ test('statistics lets users switch to a custom date range',async ({page})=>{
 test('campaign reports invalid names and supports queueing and cancellation',async ({page})=>{
   await onboard(page,'E2E Chiến dịch');
   await page.getByRole('button',{name:'Lịch tập',exact:true}).click();
-  const name = page.getByPlaceholder('Tên Campaign',{exact:true});
+  await page.getByText('Lên chiến dịch tập luyện').click();
+  const name = page.getByLabel('Tên chiến dịch',{exact:true});
   const queue = page.getByRole('button',{name:'Thêm vào hàng đợi'});
   await name.fill('   ');
   await queue.click();
@@ -109,6 +110,7 @@ test('workout result is snapshotted in history and survives reload', async ({ pa
   });
   await exercise.getByLabel('Số lần thực tế').fill('10');
   await exercise.getByLabel('Tạ (kg)').fill('20');
+  await exercise.getByText('Độ khó, mức đau và kiểu hiệp').click();
   await exercise.getByRole('spinbutton', { name: 'RPE' }).fill('8');
   await exercise.getByRole('spinbutton', { name: 'RIR' }).fill('2');
   await exercise.getByLabel('Mức đau').fill('0');
@@ -349,7 +351,7 @@ for (const width of [390,1280]) test(`AI providers can be selected from settings
   await page.getByRole('button',{name:'Mở Trợ lý AI',exact:true}).click();
   const mode = page.getByLabel('Chế độ trả lời');
   await expect(mode).toHaveValue('');
-  await expect(mode.locator('option')).toHaveText(['Ngoại tuyến','Groq','Google Gemini']);
+  await expect(mode.locator('option')).toHaveText(['Ngoại tuyến','Groq · openai/gpt-oss-20b','Google Gemini · gemini-3.1-flash-lite']);
   await mode.selectOption('groq');
   await expect(page.getByText('Khi bấm Gửi, câu hỏi này được gửi đến Groq.')).toBeVisible();
   const input = page.getByLabel('Tin nhắn cho trợ lý');

@@ -1,4 +1,4 @@
-import { register } from './register';
+import { register, fillRequiredProfile } from './register';
 import { expect, test } from '@playwright/test';
 
 test('the workspace renders inside the server Content Security Policy', async ({ page }) => {
@@ -10,6 +10,7 @@ test('the workspace renders inside the server Content Security Policy', async ({
 
   await register(page);
   await page.getByLabel('Tên hiển thị').fill('CSP Check');
+  await fillRequiredProfile(page);
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
   await expect(page.getByRole('heading', { name: 'Danh sách bài tập' })).toBeVisible();
 

@@ -6,8 +6,9 @@ import { hydrateNativeDocuments, isNativePersistence } from './desktop/documentS
 import AccountApp from './account/AccountApp';
 import './assets/design/inter.css';
 import './index.css';
+import './workspace-ux.css';
 
-const offline=replicaEnabled();
+const offline=replicaEnabled() && (location.hash!=='#admin'||'__TAURI_INTERNALS__' in window);
 const root=ReactDOM.createRoot(document.getElementById('root')!);
 
 hydrateNativeDocuments()

@@ -15,7 +15,11 @@ test('searches the library and creates a new exercise in the same flow', async (
   fireEvent.click(screen.getByText('Kéo xà').closest('button')!);
   expect(onSelect).toHaveBeenCalledWith('pull-up');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Tạo bài tập mới' }));
+  const create=screen.getByRole('button', { name: 'Tạo bài tập mới' });
+  expect(create).toBeDisabled();
+  await waitFor(()=>expect(create).toBeEnabled());
+  fireEvent.click(create);
+  expect(screen.getByLabelText('Tên bài tập')).toHaveValue('xà đơn');
   fireEvent.change(screen.getByLabelText('Tên bài tập'), { target: { value: 'Đẩy cáp đứng' } });
   fireEvent.change(screen.getByLabelText('Nhóm cơ'), { target: { value: 'Ngực' } });
   fireEvent.change(screen.getByLabelText('Dụng cụ'), { target: { value: 'Máy kéo cáp' } });

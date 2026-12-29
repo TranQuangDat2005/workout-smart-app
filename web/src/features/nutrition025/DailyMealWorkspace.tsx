@@ -1,3 +1,6 @@
+import ValidatedForm from '../../components/ValidatedForm';
+import { decimal } from '../../components/fieldValidation';
+import MacroForm from './MacroForm';
 import MaterialIcon from '../../components/MaterialIcon';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { listFoodReferences, type FoodReferenceRecord } from '../../desktop/foodReferenceStore';
@@ -35,8 +38,12 @@ function foodItemView(meal: Meal025, event?: ConsumptionHistory025) {
   };
 }
 
-export default function DailyMealWorkspace({ profile, onNavigate, onProfileSaved }: { profile: ProfileInput; onNavigate?: (view: 'food-reference' | 'pantry') => void; onProfileSaved?: (profile: ProfileInput) => void }) {
-  const [date, setDate] = useState(localDate());
+export default function DailyMealWorkspace({ profile, onNavigate, onProfileSaved, nutritionVersion }: { nutritionVersion?:number;profile: ProfileInput; onNavigate?: (view: 'food-reference' | 'pantry') => void; onProfileSaved?: (profile: ProfileInput) => void }) {
+  const [date, selectDate] = useState(localDate());
+  function setDate(next:string){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(next)||next<'0001-01-01'||next===date)return;
+    selectDate(next);setPreview(undefined);setActualGrams({});setEditingMeals({});setError('');setNotice('');
+  }
   const [mode, setMode] = useState<'day'|'week'|'month'>('day');
   const [daily, setDaily] = useState<Daily025>();
   const [period, setPeriod] = useState<Summary025[]>([]);
@@ -92,7 +99,7 @@ export default function DailyMealWorkspace({ profile, onNavigate, onProfileSaved
       setError('');
     } catch (caught) { setError(String((caught as Error).message ?? caught)); }
   }, [date, mode, periodDates, range]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load,nutritionVersion]);
 
   async function savePersonalMetrics(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget); setBusy(true);
@@ -101,8 +108,8 @@ export default function DailyMealWorkspace({ profile, onNavigate, onProfileSaved
         ...profile,
         age: Number(data.get('age')),
         sex: String(data.get('sex')) as NonNullable<ProfileInput['sex']>,
-        heightCm: Number(data.get('heightCm')),
-        weightKg: Number(data.get('weightKg')),
+        heightCm: decimal(data.get('heightCm')),
+        weightKg: decimal(data.get('weightKg')),
         activityLevel: String(data.get('activityLevel')) as NonNullable<ProfileInput['activityLevel']>,
       });
       onProfileSaved?.(saved); setError(''); setNotice('Đã cập nhật thông số bản thân.');
@@ -115,18 +122,18 @@ export default function DailyMealWorkspace({ profile, onNavigate, onProfileSaved
     const missing = missingTdeeFields(profile, profile.weightKg);
     if (missing.length) { setError(`Cần bổ sung ${missing.join(', ')}`); return; }
     const data = new FormData(event.currentTarget);
-    const adjustment = Number(data.get('adjustment'));
-    const p = Number(data.get('protein')); const c = Number(data.get('carb')); const f = Number(data.get('fat'));
+    const adjustment = decimal(data.get('adjustment'));
+    const p = decimal(data.get('protein')); const c = decimal(data.get('carb')); const f = decimal(data.get('fat'));
     setBusy(true);
     try {
       await setTarget025({ effectiveLocalDate: date, timezone: profile.timezone, tdeeMcal: String(tdee(profile) * 1000), adjustmentMcal: String(Math.round(adjustment * 1000)), pBp: Math.round(p * 100), cBp: Math.round(c * 100), fBp: Math.round(f * 100), feature024Ref: `profile:${profile.displayName}`, confirmedAt: new Date().toISOString(), ...mutation('target') });
-      await load(); setNotice('Đã cập nhật mục tiêu dinh dưỡng.');
+      setPreview(undefined);await load(); setNotice('Đã cập nhật mục tiêu dinh dưỡng.');
     } catch (caught) { setError(String((caught as Error).message ?? caught)); }
     finally { setBusy(false); }
   }
 
   async function saveMeal(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); const grams = Number(data.get('grams'));
+    event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); const grams = decimal(data.get('grams'));
     const food = foods.find((item) => item.foodId === foodId);
     if (!food) { setError('Hãy chọn dữ liệu thực phẩm trước.'); return; }
     setBusy(true);
@@ -137,7 +144,12 @@ export default function DailyMealWorkspace({ profile, onNavigate, onProfileSaved
     finally { setBusy(false); }
   }
 
-  const amountMg = (meal: Meal025) => String(Math.round(Number(actualGrams[meal.mealId] || Number(meal.components[0].plannedMg) / 1000) * 1000));
+  const amountMg = (meal:Meal025) => meal.components[0].plannedMg;
+  function toggleMealEditor(meal:Meal025) {
+    const id=meal.mealId;
+    setActualGrams(old=>({...old,[id]:String(Number(amountMg(meal))/1000)}));
+    setEditingMeals(old=>({...old,[id]:!old[id]}));
+  }
 
   async function markEaten(meal: Meal025) {
     const component = meal.components[0]; const actualMg = amountMg(meal); setBusy(true);
@@ -169,7 +181,7 @@ export default function DailyMealWorkspace({ profile, onNavigate, onProfileSaved
   }
 
   async function saveAmount(meal: Meal025) {
-    const component = meal.components[0]; const previous = lastEvents[meal.mealId]; const nextMg = amountMg(meal); setBusy(true);
+    const component = meal.components[0]; const previous = lastEvents[meal.mealId]; const nextMg = String(Math.round(decimal(actualGrams[meal.mealId])*1000)); setBusy(true);
     try {
       if (BigInt(nextMg) <= 0n) throw new Error('Lượng thực tế phải lớn hơn 0 g');
       if (previous) await recordConsumption025({ streamId: previous.streamId, mealId: meal.mealId, localDate: date, timezone: profile.timezone, eventType: 'Corrected', replacesEventId: previous.eventId, components: [{ plannedComponentId: component.componentId, foodId: component.foodId, actualMg: nextMg, source: 'Pantry', classification: BigInt(nextMg)<BigInt(component.plannedMg)?'partial':'matched' }], mutation: mutation('correct') });
@@ -194,7 +206,7 @@ export default function DailyMealWorkspace({ profile, onNavigate, onProfileSaved
       const pantry = await listPantry025(); const available = pantry.filter((item) => BigInt(item.stockMg) > 0n);
       if (!available.length) { setError('Kho chưa có thực phẩm để gợi ý; bạn có thể lập bữa thủ công.'); return; }
       const food = foods.find((item) => item.foodId === available[0].foodId); if (!food) return;
-      setFoodSearch(food.name); setFoodId(food.foodId); setFoodPickerOpen(false); setError(`Gợi ý local: ${food.name}. Hãy xem khẩu phần rồi xác nhận bằng “Thêm vào plan”.`);
+      setFoodSearch(food.name); setFoodId(food.foodId); setFoodPickerOpen(false); setError('');setNotice('Đã chọn '+food.name+'. Nhập khối lượng rồi nhấn Thêm thực phẩm.');
     } catch (caught) { setError(String((caught as Error).message ?? caught)); }
   }
 
@@ -242,7 +254,7 @@ export default function DailyMealWorkspace({ profile, onNavigate, onProfileSaved
     {error && <p role="alert" className={error.startsWith('Gợi ý') ? 'suggestion' : 'error'}>{error}</p>}
     {notice && <p role="status" className="suggestion">{notice}</p>}
     <section className="nutrition-toolbar panel">
-      <div className="date-stepper"><button type="button" className="icon-button" aria-label="Ngày trước" onClick={() => moveDate(-1)}><MaterialIcon name="chevron_left"/></button><label className="field"><span className="visually-hidden">Ngày</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label><button type="button" className="icon-button" aria-label="Ngày sau" onClick={() => moveDate(1)}><MaterialIcon name="chevron_right"/></button><button type="button" className="secondary" onClick={() => setDate(localDate())}>Hôm nay</button></div>
+      <div className="date-stepper"><button type="button" className="icon-button" aria-label="Ngày trước" onClick={() => moveDate(-1)}><MaterialIcon name="chevron_left"/></button><label className="field"><span className="visually-hidden">Ngày</span><input required type="date" min="0001-01-01" max="9999-12-31" value={date} onChange={(event) => setDate(event.target.value)} /></label><button type="button" className="icon-button" aria-label="Ngày sau" onClick={() => moveDate(1)}><MaterialIcon name="chevron_right"/></button><button type="button" className="secondary" onClick={() => setDate(localDate())}>Hôm nay</button></div>
       <nav className="schedule-day-tabs nutrition-view-tabs" aria-label="Chế độ xem thực đơn">{(['day','week','month'] as const).map(value => <button type="button" className={mode===value?'active':''} key={value} onClick={() => setMode(value)}>{value==='day'?'Ngày':value==='week'?'Tuần':'Tháng'}</button>)}</nav>
     </section>
     {mode !== 'day' ? <section className="nutrition-section"><div className="section-heading"><h2>{new Date(`${range[0]}T12:00:00`).toLocaleDateString('vi-VN')} – {new Date(`${range[1]}T12:00:00`).toLocaleDateString('vi-VN')}</h2></div>
@@ -250,27 +262,27 @@ export default function DailyMealWorkspace({ profile, onNavigate, onProfileSaved
       <div className="period-list">{period.length ? period.map(item => <button className="period-row" key={item.localDate} onClick={() => { setDate(item.localDate); setMode('day'); }}><strong>{new Date(`${item.localDate}T12:00:00`).toLocaleDateString('vi-VN',{weekday:'short',day:'2-digit',month:'2-digit'})}</strong><span>Đã ăn {formatKcal(item.eatenEnergyMcal)}</span><span>Còn {formatKcal(item.remainingEnergyMcal)}</span><span>Vượt {formatKcal(item.overEnergyMcal)}</span></button>) : <p className="empty">Chưa có dữ liệu trong khoảng này. Chọn Ngày để bắt đầu lập thực đơn.</p>}</div>
     </section> : <>
       <section className="macro-cards summary-primary" aria-label="Tổng quan dinh dưỡng ngày">{dailyProgress.map(({ label, eaten, target }) => <article key={label} aria-label={`${label}: đã ăn ${eaten}, mục tiêu ${target}`}><span className="summary-card-label">{label}</span><p className="summary-progress"><strong>{eaten}</strong><span>/ {target}</span></p></article>)}</section>
-      <details className="panel disclosure" open={!activeMeals.length}><summary>Thêm thực phẩm vào ngày</summary>{foods.length ? <form className="inline-form" onSubmit={saveMeal}><div className="field food-combobox"><label htmlFor="daily-food-combobox">Thực phẩm</label><input id="daily-food-combobox" type="search" role="combobox" aria-autocomplete="list" aria-expanded={foodPickerOpen} aria-controls="daily-food-options" value={foodSearch} placeholder="Nhập tên thực phẩm" autoComplete="off" onFocus={() => setFoodPickerOpen(true)} onBlur={(event) => { if (!(event.relatedTarget as HTMLElement | null)?.closest('#daily-food-options')) setFoodPickerOpen(false); }} onChange={(event) => { setFoodSearch(event.target.value); setFoodPickerOpen(true); }} onKeyDown={(event) => { if (event.key === 'Escape') setFoodPickerOpen(false); if (event.key === 'Enter' && filteredFoods.length === 1 && !foodId) { event.preventDefault(); const food = filteredFoods[0]; setFoodSearch(food.name); setFoodId(food.foodId); setFoodPickerOpen(false); } }}/>{foodPickerOpen && (filteredFoods.length ? <div className="food-combobox-options" id="daily-food-options" role="listbox">{filteredFoods.map((food) => <button type="button" role="option" aria-selected={food.foodId === foodId} className="food-combobox-option" key={food.foodId} onMouseDown={(event) => event.preventDefault()} onClick={() => { setFoodSearch(food.name); setFoodId(food.foodId); setFoodPickerOpen(false); }}>{food.name}</button>)}</div> : <p className="food-combobox-empty" role="status">Không tìm thấy thực phẩm phù hợp.</p>)}</div>{filteredFoods.length ? <><label className="field">Khối lượng dự kiến <span>g</span><input name="grams" required type="number" min="0.001" step="0.001"/></label><button className="primary" disabled={busy || !foodId}>Thêm thực phẩm</button><button type="button" className="secondary" onClick={() => void suggest()}>Chọn từ kho</button></> : null}</form> : <div className="empty-state"><p>Chưa có dữ liệu thực phẩm.</p><button className="primary" onClick={() => onNavigate?.('food-reference')}>Thêm dữ liệu thực phẩm</button></div>}</details>
+      <details className="panel disclosure" open={!activeMeals.length}><summary>Thêm thực phẩm vào ngày</summary>{foods.length ? <ValidatedForm key={date} className="inline-form" onSubmit={saveMeal}><div className="field food-combobox"><label htmlFor="daily-food-combobox">Thực phẩm</label><input id="daily-food-combobox" type="search" role="combobox" aria-autocomplete="list" aria-expanded={foodPickerOpen} aria-controls="daily-food-options" value={foodSearch} placeholder="Nhập tên thực phẩm" autoComplete="off" onFocus={() => setFoodPickerOpen(true)} onBlur={(event) => { if (!(event.relatedTarget as HTMLElement | null)?.closest('#daily-food-options')) setFoodPickerOpen(false); }} onChange={(event) => { setNotice(''); setFoodSearch(event.target.value); setFoodPickerOpen(true); }} onKeyDown={(event) => { if(event.key==='Escape'&&foodPickerOpen){event.preventDefault();event.stopPropagation();setFoodPickerOpen(false);} if (event.key === 'Enter' && filteredFoods.length === 1 && !foodId) { event.preventDefault(); const food = filteredFoods[0]; setFoodSearch(food.name); setFoodId(food.foodId); setFoodPickerOpen(false); } }}/>{foodPickerOpen && (filteredFoods.length ? <div className="food-combobox-options" id="daily-food-options" role="listbox">{filteredFoods.map((food) => <button type="button" role="option" aria-selected={food.foodId === foodId} className="food-combobox-option" key={food.foodId} onMouseDown={(event) => event.preventDefault()} onClick={() => { setFoodSearch(food.name); setFoodId(food.foodId); setFoodPickerOpen(false); }}>{food.name}</button>)}</div> : <p className="food-combobox-empty" role="status">Không tìm thấy thực phẩm phù hợp.</p>)}</div>{<><label className="field">Khối lượng dự kiến <span>g</span><input name="grams" required type="text" data-decimals="3" inputMode="decimal" min="0.001" step="0.001"/></label>{filteredFoods.length>0&&<button className="primary" disabled={busy || !foodId}>Thêm thực phẩm</button>}<button type="button" className="secondary" onClick={() => void suggest()}>Chọn từ kho</button></>}</ValidatedForm> : <div className="empty-state"><p>Chưa có dữ liệu thực phẩm.</p><button className="primary" onClick={() => onNavigate?.('food-reference')}>Thêm dữ liệu thực phẩm</button></div>}</details>
       <details className="panel disclosure"><summary>Cài đặt mục tiêu và công cụ nâng cao</summary>
-        <section><h2>Thông số bản thân</h2><p className="muted">Dùng để tính mức năng lượng duy trì và mục tiêu dinh dưỡng.</p><form className="inline-form" onSubmit={savePersonalMetrics}><label className="field">Tuổi<input name="age" type="number" required min="10" max="120" defaultValue={profile.age ?? ''}/></label><label className="field">Giới tính sinh học<select name="sex" required defaultValue={profile.sex ?? ''}><option value="" disabled>Chọn giới tính</option><option value="male">Nam</option><option value="female">Nữ</option></select></label><label className="field">Chiều cao <span>cm</span><input name="heightCm" type="number" required min="100" max="250" step="0.1" defaultValue={profile.heightCm ?? ''}/></label><label className="field">Cân nặng <span>kg</span><input name="weightKg" type="number" required min="20" max="500" step="0.1" defaultValue={profile.weightKg ?? ''}/></label><label className="field">Mức vận động<select name="activityLevel" required defaultValue={profile.activityLevel ?? ''}><option value="" disabled>Chọn mức vận động</option><option value="sedentary">Ít vận động</option><option value="light">Vận động nhẹ</option><option value="moderate">Vận động vừa</option><option value="active">Vận động nhiều</option><option value="very_active">Vận động rất nhiều</option></select></label><button className="primary" disabled={busy}>Lưu thông số bản thân</button></form></section>
-        <section><h2>Mục tiêu dinh dưỡng</h2>{daily?.target ? <p>{formatKcal(daily.target.targetMcal)} · Đạm {Number(daily.target.proteinMg)/1000} g · Carb {Number(daily.target.carbMg)/1000} g · Béo {Number(daily.target.fatMg)/1000} g</p> : <p className="empty">Chưa có mục tiêu đã xác nhận.</p>}<form className="inline-form" onSubmit={saveTarget}><label className="field">Điều chỉnh so với mức duy trì <span>kcal</span><input name="adjustment" type="number" defaultValue="0" min="-1000" max="1000"/></label><label className="field">Đạm <span>%</span><input name="protein" type="number" defaultValue="30" min="0" max="100"/></label><label className="field">Carb <span>%</span><input name="carb" type="number" defaultValue="40" min="0" max="100"/></label><label className="field">Béo <span>%</span><input name="fat" type="number" defaultValue="30" min="0" max="100"/></label><button className="primary" disabled={busy}>Lưu mục tiêu</button></form></section>
-        <section><h2>Lập nhiều ngày từ thực phẩm trong kho</h2><p className="muted">Chỉ dùng khối lượng mỗi khẩu phần bạn đã xác minh trong Dữ liệu thực phẩm.</p><form className="inline-form" onSubmit={buildPreview}><label className="field">Số ngày<input name="days" type="number" min="1" max="14" defaultValue="7"/></label><button className="secondary" disabled={busy}>Xem trước</button></form>{preview && <div className="period-list" aria-label="Bản xem trước thực đơn">{preview.warnings.map(warning => <div className="empty-state" key={warning}><p>{warning}</p><button className="secondary" onClick={() => onNavigate?.('food-reference')}>Bổ sung khẩu phần</button></div>)}{preview.days.map(day => <article className="period-row" key={day.localDate}><strong>{new Date(`${day.localDate}T12:00:00`).toLocaleDateString('vi-VN')}</strong><span className="tag">{day.status==='ready'?'Đủ trong kho':day.status==='shortage'?'Thiếu trong kho':'Cần bổ sung dữ liệu'}</span><p>{day.components.length ? day.components.map(component => `${component.foodName} ${Number(component.plannedMg)/1000} g${Number(component.shortageMg)>0?` (thiếu ${Number(component.shortageMg)/1000} g)`:''}`).join(' · ') : 'Chưa có khẩu phần đã xác minh'}</p>{day.status==='shortage' && <button className="secondary" onClick={() => onNavigate?.('pantry')}>Bổ sung kho</button>}</article>)}<button type="button" className="primary" disabled={busy||!preview.days.some(day=>day.status==='ready')} onClick={() => void confirmPreview()}>Thêm các ngày đủ thực phẩm</button></div>}</section>
+        <section><h2>Thông số bản thân</h2><p className="muted">Dùng để tính mức năng lượng duy trì và mục tiêu dinh dưỡng.</p><ValidatedForm key={JSON.stringify([profile.age,profile.weightKg,profile.heightCm,profile.sex,profile.activityLevel])} className="inline-form" onSubmit={savePersonalMetrics}><label className="field">Tuổi<input name="age" type="number" required min="10" max="120" defaultValue={profile.age ?? ''}/></label><label className="field">Giới tính sinh học<select name="sex" required defaultValue={profile.sex ?? ''}><option value="" disabled>Chọn giới tính</option><option value="male">Nam</option><option value="female">Nữ</option></select></label><label className="field">Chiều cao <span>cm</span><input name="heightCm" type="text" inputMode="decimal" data-decimals="1" required min="100" max="250" step="0.1" defaultValue={profile.heightCm ?? ''}/></label><label className="field">Cân nặng <span>kg</span><input name="weightKg" type="text" inputMode="decimal" data-decimals="1" required min="20" max="500" step="0.1" defaultValue={profile.weightKg ?? ''}/></label><label className="field">Mức vận động<select name="activityLevel" required defaultValue={profile.activityLevel ?? ''}><option value="" disabled>Chọn mức vận động</option><option value="sedentary">Ít vận động</option><option value="light">Vận động nhẹ</option><option value="moderate">Vận động vừa</option><option value="active">Vận động nhiều</option><option value="very_active">Vận động rất nhiều</option></select></label><button className="primary" disabled={busy}>Lưu thông số bản thân</button></ValidatedForm></section>
+        <section><h2>Mục tiêu dinh dưỡng</h2>{daily?.target ? <p>{formatKcal(daily.target.targetMcal)} · Đạm {Number(daily.target.proteinMg)/1000} g · Carb {Number(daily.target.carbMg)/1000} g · Béo {Number(daily.target.fatMg)/1000} g</p> : <p className="empty">Chưa có mục tiêu đã xác nhận.</p>}<MacroForm key={date+(daily?.target?.id??"")} target={daily?.target} save={saveTarget} busy={busy}/></section>
+        <section><h2>Lập nhiều ngày từ thực phẩm trong kho</h2><p className="muted">Chỉ dùng khối lượng mỗi khẩu phần bạn đã xác minh trong Dữ liệu thực phẩm.</p><ValidatedForm key={date} className="inline-form" onSubmit={buildPreview}><label className="field">Số ngày<input name="days" required onChange={()=>setPreview(undefined)} type="number" min="1" max="14" defaultValue="7"/></label><button className="secondary" disabled={busy}>Xem trước</button></ValidatedForm>{preview && <div className="period-list" aria-label="Bản xem trước thực đơn">{preview.warnings.map(warning => <div className="empty-state" key={warning}><p>{warning}</p><button className="secondary" onClick={() => onNavigate?.('food-reference')}>Bổ sung khẩu phần</button></div>)}{preview.days.map(day => <article className="period-row" key={day.localDate}><strong>{new Date(`${day.localDate}T12:00:00`).toLocaleDateString('vi-VN')}</strong><span className="tag">{day.status==='ready'?'Đủ trong kho':day.status==='shortage'?'Thiếu trong kho':'Cần bổ sung dữ liệu'}</span><p>{day.components.length ? day.components.map(component => `${component.foodName} ${Number(component.plannedMg)/1000} g${Number(component.shortageMg)>0?` (thiếu ${Number(component.shortageMg)/1000} g)`:''}`).join(' · ') : 'Chưa có khẩu phần đã xác minh'}</p>{day.status==='shortage' && <button className="secondary" onClick={() => onNavigate?.('pantry')}>Bổ sung kho</button>}</article>)}<button type="button" className="primary" disabled={busy||!preview.days.some(day=>day.status==='ready')} onClick={() => void confirmPreview()}>Thêm các ngày đủ thực phẩm</button></div>}</section>
       </details>
       <section className="nutrition-section"><div className="section-heading"><div><p className="eyebrow">TRONG NGÀY</p><h2>Thực phẩm trong ngày</h2></div></div>{activeMeals.length ? <div className="meal-list">{activeMeals.map(meal => {
         const used = lastEvents[meal.mealId]; const item = foodItemView(meal, used); const editing = Boolean(editingMeals[meal.mealId]);
         const component = meal.components[0]; const stock = pantry.find((entry) => entry.foodId === component.foodId); const missingMg = used ? 0n : BigInt(amountMg(meal)) - BigInt(stock?.stockMg ?? '0');
         return <article className="panel meal-card" key={meal.mealId}><div className="food-item-summary">
           <div className="food-item-toolbar"><span className={`tag ${used ? 'is-eaten' : ''}`}>{item.status}</span><div className="food-item-actions" aria-label={`Thao tác ${item.title}`}>
-            {!used && <button type="button" className="food-action-button" aria-label="Đánh dấu đã ăn" title={missingMg > 0n ? 'Cần mua bù trước khi ghi đã ăn' : 'Đánh dấu đã ăn'} disabled={busy || missingMg > 0n} onClick={() => void markEaten(meal)}><MaterialIcon name="check"/></button>}
-            {!used && missingMg > 0n && <button type="button" className="food-action-button restock" aria-label={`Đã mua bù ${formatMass(missingMg)}`} title={`Đã mua bù ${formatMass(missingMg)}`} disabled={busy} onClick={() => void markPurchased(meal)}><MaterialIcon name="shopping_bag"/></button>}
+            {!used && <button type="button" className="food-action-button" aria-label="Đánh dấu đã ăn" title={missingMg > 0n ? 'Cần mua bù trước khi ghi đã ăn' : 'Đánh dấu đã ăn'} disabled={busy || editing || missingMg > 0n} onClick={() => void markEaten(meal)}><MaterialIcon name="check"/></button>}
+            {!used && missingMg > 0n && <button type="button" className="food-action-button restock" aria-label={`Đã mua bù ${formatMass(missingMg)}`} title={`Đã mua bù ${formatMass(missingMg)}`} disabled={busy||editing} onClick={() => void markPurchased(meal)}><MaterialIcon name="shopping_bag"/></button>}
             {used && <button type="button" className="food-action-button" aria-label="Hoàn tác đã ăn" title="Hoàn tác đã ăn" disabled={busy} onClick={() => void removeEaten(meal)}><MaterialIcon name="undo"/></button>}
             {!used && <button type="button" className="food-action-button danger" aria-label="Xóa khỏi ngày" title="Xóa khỏi ngày" disabled={busy} onClick={() => void removePlanned(meal)}><MaterialIcon name="delete"/></button>}
-            {!used && <button type="button" className={`food-action-button ${editing ? 'is-active' : ''}`} aria-label="Sửa mục thực phẩm" title="Sửa" aria-expanded={editing} aria-controls={`food-edit-${meal.mealId}`} onClick={() => setEditingMeals((value) => ({ ...value, [meal.mealId]: !editing }))}><MaterialIcon name="edit"/></button>}
+            {!used && <button type="button" className={`food-action-button ${editing ? 'is-active' : ''}`} aria-label="Sửa mục thực phẩm" title="Sửa" aria-expanded={editing} aria-controls={`food-edit-${meal.mealId}`} disabled={busy} onClick={()=>toggleMealEditor(meal)}><MaterialIcon name="edit"/></button>}
           </div></div>
           <h3>{item.title}</h3><dl className="food-item-nutrients" aria-label={`Dinh dưỡng ${item.title}`}>{item.nutrients.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        </div>{!used && editing && <div className="meal-edit-panel" id={`food-edit-${meal.mealId}`}><label className="field">Lượng dự kiến <span>g</span><input type="number" min="0.001" step="0.001" value={actualGrams[meal.mealId]??String(Number(component.plannedMg)/1000)} onChange={event=>setActualGrams(value=>({...value,[meal.mealId]:event.target.value}))}/></label><div className="food-item-actions">
-          <button type="button" className="food-action-button" aria-label="Lưu khối lượng" title="Lưu" disabled={busy} onClick={() => void saveAmount(meal)}><MaterialIcon name="save"/></button>
-        </div></div>}</article>
+        </div>{!used && editing && <ValidatedForm onSubmit={()=>void saveAmount(meal)} className="meal-edit-panel" id={`food-edit-${meal.mealId}`}><label className="field">Lượng dự kiến <span>g</span><input required type="text" data-decimals="3" inputMode="decimal" min="0.001" value={actualGrams[meal.mealId]??String(Number(component.plannedMg)/1000)} onChange={event=>setActualGrams(value=>({...value,[meal.mealId]:event.target.value}))}/></label><div className="food-item-actions">
+          <button type="button" className="secondary" disabled={busy} onClick={()=>toggleMealEditor(meal)}>Hủy</button><button type="submit" className="food-action-button" aria-label="Lưu khối lượng" title="Lưu" disabled={busy}><MaterialIcon name="save"/></button>
+        </div></ValidatedForm>}</article>
       })}</div> : <div className="empty-state"><p>Chưa có thực phẩm nào trong ngày này.</p><p>Thêm thực phẩm bên dưới hoặc chuẩn bị dữ liệu thực phẩm nếu đây là lần đầu.</p>{!foods.length && <button className="primary" onClick={() => onNavigate?.('food-reference')}>Thêm dữ liệu thực phẩm</button>}</div>}</section>
     </>}
   </div>;

@@ -8,3 +8,13 @@
 - Khi người dùng đã lưu khóa của mình cho một dịch vụ, dịch vụ đó PHẢI xuất hiện trong Chế độ trả lời kể cả khi máy chủ chưa cấp khóa, và khóa của người dùng PHẢI được ưu tiên trước khóa của máy chủ.
 - Khi nhà cung cấp trả lời, ứng dụng PHẢI hiển thị văn bản và nguồn. LLM không được thay dữ liệu, gọi công cụ hoặc trở thành nguồn canonical cho mục tiêu dinh dưỡng và luyện tập.
 - Khi kiểm tra bản web, PHẢI kiểm tra đường đi Cài đặt → Trợ lý, chọn dịch vụ, gửi, lỗi, đổi dịch vụ và kiểm tra ngoại tuyến ở Chromium desktop/mobile.
+
+### Trợ lý theo dữ liệu được chọn
+- Khi chưa bật quyền, web và ứng dụng đồng bộ chỉ gửi câu hỏi. Khi người dùng chọn nhóm, ứng dụng chỉ đính kèm bản tóm tắt của nhóm đã chọn cho nhà cung cấp đang hiển thị. Không gửi tên hồ sơ, email, mã nội bộ hoặc toàn bộ lịch sử cho mô hình.
+- Khi nhà cung cấp đề xuất thao tác, ứng dụng phải kiểm tra phạm vi, trường cho phép, giá trị, trạng thái gốc và hiển thị thay đổi trước khi lưu. Mỗi lần có thể sửa nhiều đối tượng sau khi xem trước cả nhóm. Nếu người dùng hủy hoặc dữ liệu thay đổi, ứng dụng không được ghi đề xuất cũ.
+- Khi hiển thị phản hồi Markdown, ứng dụng phải giữ định dạng danh sách, chữ đậm và mã, không thực thi HTML hay tự tải ảnh từ xa.
+
+### Lịch trọn tuần, sửa theo nhóm và nhà cung cấp tùy chỉnh
+- Khi người dùng yêu cầu lập tuần, trợ lý phải tạo đề xuất từ các nhóm dữ liệu được bật. Lịch phải đủ thứ hai đến chủ nhật, chỉ tham chiếu bài đang hoạt động và hiển thị cả ngày nghỉ. Khi xác nhận một lần, ứng dụng thay lịch tuần mặc định, không sửa buổi đang tập, lịch sử, chiến dịch hay ngoại lệ.
+- Khi một thao tác trong nhóm không hợp lệ hoặc trạng thái gốc đã thay đổi, ứng dụng phải từ chối toàn nhóm. Khi xác nhận, các tài liệu bị ảnh hưởng phải được lưu cùng một lần ghi.
+- Khi chọn API tùy chỉnh, người dùng có thể nhập địa chỉ HTTPS, tên model, khóa riêng theo phiên hoặc nhập mô tả OpenAPI 3 JSON cho POST /chat/completions. Người dùng phải thấy tên miền đích. Ứng dụng không được chuyển khóa của dịch vụ cũ sang dịch vụ mới.

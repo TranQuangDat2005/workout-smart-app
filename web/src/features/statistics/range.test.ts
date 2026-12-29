@@ -14,6 +14,8 @@ test('accepts a custom range only when both bounds are present and ordered', () 
   expect(isValidRange({ from: '2026-11-23', to: '2026-11-23' })).toBe(true);
   expect(isValidRange({ from: '2026-11-23', to: '2026-11-24' })).toBe(true);
   expect(isValidRange({ from: '2026-11-25', to: '2026-11-24' })).toBe(false);
+  expect(isValidRange({ from: '2026-02-29', to: '2026-03-02' })).toBe(false);
+  expect(isValidRange({ from: '2024-02-29', to: '2024-03-02' })).toBe(true);
   expect(isValidRange({ from: '', to: '2026-11-24' })).toBe(false);
   expect(isValidRange({ from: '2026-11-24', to: '' })).toBe(false);
 });

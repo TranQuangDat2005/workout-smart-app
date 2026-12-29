@@ -7,10 +7,20 @@ export const directProviders = [
   { id: 'openrouter', name: 'OpenRouter', model: 'openai/gpt-oss-20b' },
 ].map((provider) => ({ ...provider, configured: false }));
 
-export async function askDirect(provider: string, key: string, prompt: string) {
+export async function askDirect(
+  provider: string,
+  key: string,
+  prompt: string,
+  custom?: { url: string; model: string },
+) {
   if (!bridge) throw Error('Chỉ hỗ trợ trong WorkoutSmart Sync.');
   try {
-    const text = await bridge.invoke<string>('ask_provider', { provider, key, prompt });
+    const text = await bridge.invoke<string>('ask_provider', {
+      provider,
+      key,
+      prompt,
+      ...(custom ? { custom } : {}),
+    });
     return { text };
   } catch (error) {
     throw Error(String(error));

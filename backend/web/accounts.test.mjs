@@ -25,12 +25,14 @@ test('private workspaces, independent sessions, stale writes and logout', async 
     return cookie.split(';')[0];
   }
   const key = 'workoutsmart.web.profile.v1';
-  const data = {email:alice.email,version:0,changes:{[key]:JSON.stringify({displayName:'Alice'})}};
+  const profile={displayName:'Alice',age:28,sex:'female',heightCm:168,weightKg:60,activityLevel:'light',goalType:'maintain',timezone:'UTC'};
+  const data = {email:alice.email,version:0,changes:{[key]:JSON.stringify(profile)}};
   assert.equal((await call('state')).status,401);
   assert.equal((await call('state',data)).status,401);
   // Anonymous uploads are refused by the session check, before any body parsing.
   assert.equal((await call('state',data,'',{'Content-Type':'text/plain'})).status,401);
   assert.equal((await call('register',{...alice,password:'short'})).status,400);
+  assert.equal((await call('register',{...alice,password:' '.repeat(14)})).status,400);
   const a = await session('register',alice);
   const b = await session('register',bob);
   const phone = await session('login',alice);
@@ -46,7 +48,7 @@ test('private workspaces, independent sessions, stale writes and logout', async 
   assert.equal((await call('assistant',{email:bob.email,providerId:'gemini',prompt:'Xin chào'},b)).status,503);
   assert.equal((await call('state',{...data,email:bob.email,changes:{illegal:'[]'}},b)).status,400);
   assert.equal((await call('state',{...data,email:bob.email,changes:{[key]:'invalid'}},b)).status,400);
-  assert.equal((await call('state',{...data,email:bob.email,changes:{[key]:'"Bob"'}},b)).status,200);
+  assert.equal((await call('state',{...data,email:bob.email,changes:{[key]:JSON.stringify({...profile,displayName:'Bob'})}},b)).status,200);
   assert.deepEqual((await (await call('state',undefined,a)).json()).documents,data.changes);
   assert.equal((await call('logout',{email:alice.email},a)).status,200);
   assert.equal((await call('state',undefined,a)).status,401);

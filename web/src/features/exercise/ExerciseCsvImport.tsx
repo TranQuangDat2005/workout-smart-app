@@ -48,6 +48,7 @@ export default function ExerciseCsvImport({state,onChange,weekly=false}:{
     setNotice('');
     try {
       if (!/\.csv$/iu.test(selected.name)) throw new Error('Hãy chọn tệp có đuôi .csv.');
+      if (selected.size === 0) throw new Error('Tệp trống. Hãy chọn CSV có dữ liệu bài tập.');
       if (selected.size > 2 * 1024 * 1024) throw new Error('Tệp vượt quá giới hạn 2 MiB.');
       let text: string;
       try { text = new TextDecoder('utf-8',{fatal:true}).decode(await selected.arrayBuffer()); }

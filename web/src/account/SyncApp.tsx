@@ -1,3 +1,5 @@
+import PasswordField from './PasswordField';
+import ValidatedForm from '../components/ValidatedForm';
 import SyncIdentity from './SyncIdentity';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import App from '../App';
@@ -274,7 +276,7 @@ export default function SyncApp() {
             <p className="eyebrow">ĐỒNG BỘ THIẾT BỊ</p>
             <h1>{register ? 'Tạo tài khoản' : 'Kết nối với web'}</h1>
             <p>Dùng tài khoản web hoặc bắt đầu ngay trên thiết bị này.</p>
-            <form onSubmit={signIn}>
+            <ValidatedForm key={register?'register':'login'} onSubmit={signIn}>
               {bridge && (
                 <label>
                   Máy chủ HTTPS
@@ -293,25 +295,17 @@ export default function SyncApp() {
                 <input
                   name="email"
                   type="email"
+                  autoComplete="username" maxLength={254}
                   required
                   defaultValue={saved?.account.email}
                   readOnly={!!saved?.account.email}
                 />
               </label>
-              <label>
-                Mật khẩu
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete={register ? 'new-password' : 'current-password'}
-                  required
-                  minLength={register ? 12 : 1}
-                />
-              </label>
+              <PasswordField register={register}/>
               <button className="primary" disabled={waiting}>
                 {register ? 'Đăng ký' : 'Đăng nhập'}
               </button>
-            </form>
+            </ValidatedForm>
             {!saved?.account.email && (
               <button className="sync-link" onClick={() => setRegister(!register)}>
                 {register ? 'Đã có tài khoản' : 'Tạo tài khoản'}

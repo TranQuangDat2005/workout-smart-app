@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { register } from './register';
+import { register, fillRequiredProfile } from './register';
 
 const key = 'e2e-user-key-for-groq-0001';
 
@@ -15,11 +15,13 @@ test('a user key lives in the browser, reaches the assistant with each question 
 
   await register(page);
   await page.getByLabel('Tên hiển thị').fill('E2E Khóa AI');
+  await fillRequiredProfile(page);
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
   await page.getByRole('button', { name: 'Cài đặt', exact: true }).click();
 
   const groq = page.getByRole('list', { name: 'Trạng thái nhà cung cấp' }).getByRole('listitem').filter({ hasText: 'Groq' });
   await expect(groq).toContainText('Chưa cấp khóa');
+  await groq.getByText('Kết nối',{exact:true}).click();
   await expect(groq.getByLabel('Khóa API Groq')).toHaveAttribute('type', 'password');
 
   await groq.getByLabel('Khóa API Groq').fill('has spaces inside');
@@ -39,7 +41,7 @@ test('a user key lives in the browser, reaches the assistant with each question 
 
   await page.getByRole('button', { name: 'Mở Trợ lý AI', exact: true }).click();
   const mode = page.getByLabel('Chế độ trả lời');
-  await expect(mode.locator('option')).toHaveText(['Ngoại tuyến', 'Groq']);
+  await expect(mode.locator('option')).toHaveText(['Ngoại tuyến', /^Groq · .+/]);
   await mode.selectOption('groq');
   await expect(page.getByText('Khi bấm Gửi, câu hỏi này được gửi đến Groq.')).toBeVisible();
   await page.getByLabel('Tin nhắn cho trợ lý').fill('Cách mở lịch tập?');
