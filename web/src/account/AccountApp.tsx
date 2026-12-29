@@ -1,6 +1,9 @@
+import AccountBar from './AccountBar';
+import SyncIdentity from './SyncIdentity';
+import Billing from './Billing';
 import PasswordField from './PasswordField';
 import ValidatedForm from '../components/ValidatedForm';
-import { enableOffline } from './SyncApp';
+import './sync.css';
 import { lazy, Suspense, FormEvent, useEffect, useState } from 'react';
 import Icon from '../components/MaterialIcon';
 import App from '../App';
@@ -12,6 +15,7 @@ const sessionSignal = 'workoutsmart.account.changed';
 export default function AccountApp() {
   const adminPage = location.hash === '#admin';
   const [email, setEmail] = useState<string | null>();
+  const [hosted, setHosted] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,6 +27,7 @@ export default function AccountApp() {
         if (active) {
           attachAccount(state);
           setAdmin(!!state.admin);
+          setHosted(!!state.assistant?.managed);
           setEmail(state.email);
         }
       })
@@ -77,94 +82,108 @@ export default function AccountApp() {
     );
   if (email)
     return (
-      <>
-        <header className="web-account" aria-label="Tài khoản">
-          <span>{email}</span>
-          {admin && (
-            <button
-              className="primary"
-              onClick={() => {
-                location.hash = 'admin';
-                location.reload();
-              }}
-            >
-              Quản trị
-            </button>
-          )}
-          <button
-            className="secondary"
-            onClick={() => void enableOffline().catch((e) => setError(e.message))}
-          >
-            Bật ngoại tuyến
-          </button>
-          <button
-            className="secondary"
-            disabled={busy}
-            onClick={() => void changeSession('logout', { email })}
-          >
-            Đăng xuất
-          </button>
-          {error && <span role="alert">{error}</span>}
-        </header>
-        <App />
-      </>
-    );
-  return (
-    <main className="local-page account-entry">
-      <section className="local-card">
-        <div className="account-brand">
-          <i>
-            <Icon name="bolt" />
-          </i>{' '}
-          WorkoutSmart
-        </div>
-        {email === undefined ? (
-          <>
-            <h1>Đang kết nối</h1>
-            {error && <button onClick={() => location.reload()}>Thử lại kết nối</button>}
-          </>
-        ) : (
-          <>
-            <h1>{adminPage ? 'Đăng nhập quản trị' : register ? 'Tạo tài khoản' : 'Đăng nhập'}</h1>
-            <p className="account-caption">
-              {adminPage
-                ? 'Quản lý thành viên, dịch vụ AI và hạn mức.'
-                : register
-                  ? 'Tạo không gian riêng để lưu lịch tập và theo dõi tiến độ.'
-                  : 'Tiếp tục lịch tập và theo dõi dinh dưỡng của bạn.'}
-            </p>
-            <ValidatedForm key={register?'register':'login'} onSubmit={submit}>
-              <label>
-                Email
-                <input name="email" type="email" autoComplete="username" maxLength={254} required />
-              </label>
-              <PasswordField register={register}/>
-
-              <button className="primary" disabled={busy}>
-                {register ? 'Đăng ký' : 'Đăng nhập'}
-              </button>
-            </ValidatedForm>
-            {adminPage ? (
-              <a href="/" className="account-link">
-                Đăng nhập dành cho thành viên
-              </a>
-            ) : (
+      <AccountBar
+        alert={error && <span role="alert">{error}</span>}
+        actions={
+          <section className="nav-group" aria-label="Tài khoản">
+            <p>Tài khoản</p>
+            <small className="drawer-email">{email}</small>
+            {hosted && !admin && <Billing email={email} />}
+            {admin && (
               <button
-                type="button"
-                className="secondary"
-                disabled={busy}
+                className="nav-item"
                 onClick={() => {
-                  setRegister(!register);
-                  setError('');
+                  location.hash = 'admin';
+                  location.reload();
                 }}
               >
-                {register ? 'Đã có tài khoản' : 'Tạo tài khoản'}
+                <Icon name="settings" />
+                Quản trị
               </button>
             )}
-          </>
-        )}
-        {error && <p role="alert">{error}</p>}
-      </section>
+            <button
+              className="nav-item"
+              disabled={busy}
+              onClick={() => void changeSession('logout', { email })}
+            >
+              <Icon name="arrow_back" />
+              Đăng xuất
+            </button>
+          </section>
+        }
+      >
+        <App />
+      </AccountBar>
+    );
+  return (
+    <main className={adminPage ? 'local-page account-entry' : 'sync-entry'}>
+      <div className={adminPage ? 'admin-entry-shell' : 'sync-shell'}>
+        {!adminPage && <SyncIdentity />}
+        <section className={adminPage ? 'local-card' : 'local-card sync-login'}>
+          {adminPage && (
+            <div className="account-brand">
+              <i>
+                <Icon name="bolt" />
+              </i>{' '}
+              WorkoutSmart
+            </div>
+          )}
+          {email === undefined ? (
+            <>
+              <h1>Đang kết nối</h1>
+              {error && <button onClick={() => location.reload()}>Thử lại kết nối</button>}
+            </>
+          ) : (
+            <>
+              <h1>{adminPage ? 'Đăng nhập quản trị' : register ? 'Tạo tài khoản' : 'Đăng nhập'}</h1>
+              <p className="account-caption">
+                {adminPage
+                  ? 'Quản lý thành viên, dịch vụ AI và hạn mức.'
+                  : register
+                    ? 'Tạo không gian riêng để lưu lịch tập và theo dõi tiến độ.'
+                    : 'Tiếp tục lịch tập và theo dõi dinh dưỡng của bạn.'}
+              </p>
+              <ValidatedForm key={register ? 'register' : 'login'} onSubmit={submit}>
+                <label>
+                  Email
+                  <input
+                    name="email"
+                    type="email"
+                    autoCapitalize="none"
+                    placeholder="ban@example.com"
+                    autoComplete="username"
+                    maxLength={254}
+                    required
+                  />
+                </label>
+                <PasswordField register={register} />
+
+                <button className="primary" disabled={busy}>
+                  {register ? 'Đăng ký' : 'Đăng nhập'}
+                </button>
+              </ValidatedForm>
+              {adminPage ? (
+                <a href="/" className="account-link">
+                  Đăng nhập dành cho thành viên
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setRegister(!register);
+                    setError('');
+                  }}
+                >
+                  {register ? 'Đã có tài khoản' : 'Tạo tài khoản'}
+                </button>
+              )}
+            </>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </section>
+      </div>
     </main>
   );
 }

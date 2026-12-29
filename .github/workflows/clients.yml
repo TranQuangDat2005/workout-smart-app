@@ -42,8 +42,8 @@ jobs:
       - run: npm --prefix web run build
       - run: npx --no-install playwright install --with-deps chromium
         working-directory: web
-      - name: Exercise offline writes against PostgreSQL
-        run: node web/scripts/test-offline.mjs
+      - name: Check web accounts and native sign-in against PostgreSQL
+        run: node web/scripts/test-online.mjs
         env:
           TEST_DATABASE_URL: postgresql://postgres:test_only@localhost:5432/workout_test
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -54,6 +54,8 @@ jobs:
           retention-days: 2
   build:
     needs: web
+    env:
+      WORKOUTSMART_API_ORIGIN: ${{ vars.WORKOUTSMART_API_ORIGIN }}
     strategy:
       fail-fast: false
       matrix:

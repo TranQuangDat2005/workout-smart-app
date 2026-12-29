@@ -13,7 +13,7 @@ interface Connection extends CustomAI {
 const sessions = new Map<string, Connection>();
 const owner = (email: string) => JSON.stringify([serverOrigin(), email]);
 
-export function completionUrl(input: string) {
+export function completionUrl(input: string, exact=false) {
   let url: URL;
   try {
     url = new URL(input.trim());
@@ -32,6 +32,7 @@ export function completionUrl(input: string) {
     url.href.length > 500
   )
     throw Error('Dùng tên miền HTTPS công khai, không kèm khóa, tham số hoặc số cổng riêng.');
+  if(exact)return url.href;
   const path = url.pathname.replace(/\/+$/, '') || '/v1';
   return url.origin + path + (path.endsWith('/chat/completions') ? '' : '/chat/completions');
 }

@@ -106,6 +106,8 @@ function Editor({
 }: Props & { existing?: Service; close: () => void }) {
   const custom = !s || !!s.endpoint;
   const active = report.policy.service === s?.id;
+  const [exact, setExact] = useState(!!s?.endpoint && !s.endpoint.endsWith('/chat/completions'));
+  const [name, setName] = useState(s?.name ?? '');
   const [endpoint, url] = useState(s?.endpoint ?? '');
   const [models, list] = useState(s?.models.join('\n') ?? '');
   const [pick, setPick] = useState(active ? (report.policy.model ?? '') : '');
@@ -132,17 +134,40 @@ function Editor({
           Quay lại
         </button>
       </div>
-      {stale&&<p role="alert">Cấu hình đã thay đổi. Hãy quay lại và mở lại dịch vụ trước khi sửa.</p>}
+      {stale && (
+        <p role="alert">Cấu hình đã thay đổi. Hãy quay lại và mở lại dịch vụ trước khi sửa.</p>
+      )}
       <ValidatedForm
         autoComplete="off"
-        onInput={()=>fail('')}
-        check={()=>{
-          const entries=models.split(/[\n,]/).map(v=>v.trim()).filter(Boolean);
-          if(entries.length!==names.length)return {name:'models',message:'Có mã model bị lặp. Mỗi mã chỉ nhập một lần.'};
-          if(names.length>50)return {name:'models',message:'Mỗi dịch vụ hỗ trợ tối đa 50 model.'};
-          const invalid=names.findIndex(m=>!/^[A-Za-z0-9][A-Za-z0-9_.:/@+-]{0,149}$/.test(m)||(s?.id==='gemini'&&!/^[A-Za-z0-9_.-]+$/.test(m)));
-          if(invalid!==-1)return {name:'models',message:'Mã thứ '+(invalid+1)+' không hợp lệ. Kiểm tra ký tự, khoảng trắng và giới hạn 150 ký tự.'};
-          if(custom)try{completionUrl(endpoint)}catch(e){return {name:'endpoint',message:(e as Error).message}}
+        onInput={() => fail('')}
+        check={() => {
+          const entries = models
+            .split(/[\n,]/)
+            .map((v) => v.trim())
+            .filter(Boolean);
+          if (entries.length !== names.length)
+            return { name: 'models', message: 'Có mã model bị lặp. Mỗi mã chỉ nhập một lần.' };
+          if (names.length > 50)
+            return { name: 'models', message: 'Mỗi dịch vụ hỗ trợ tối đa 50 model.' };
+          const invalid = names.findIndex(
+            (m) =>
+              !/^[A-Za-z0-9][A-Za-z0-9_.:/@+-]{0,149}$/.test(m) ||
+              (s?.id === 'gemini' && !/^[A-Za-z0-9_.-]+$/.test(m)),
+          );
+          if (invalid !== -1)
+            return {
+              name: 'models',
+              message:
+                'Mã thứ ' +
+                (invalid + 1) +
+                ' không hợp lệ. Kiểm tra ký tự, khoảng trắng và giới hạn 150 ký tự.',
+            };
+          if (custom)
+            try {
+              completionUrl(endpoint, exact);
+            } catch (e) {
+              return { name: 'endpoint', message: (e as Error).message };
+            }
         }}
         onSubmit={async (e) => {
           e.preventDefault();
@@ -151,12 +176,13 @@ function Editor({
           const f = new FormData(form);
           try {
             if (!names.length) throw Error('Cần ít nhất một model.');
-            const target = custom ? completionUrl(endpoint) : null;
+            const target = custom ? completionUrl(endpoint, exact) : null;
             const key = String(f.get('key') ?? '').trim();
             if (s?.endpoint && target !== s.endpoint && !key)
               throw Error('Cần nhập khóa mới khi thay địa chỉ dịch vụ.');
-            if(stale||busy)return;
-            if(enabled&&makeDefault&&!key&&!s?.configured&&!clearKey)throw Error('Nhập khóa API trước khi đặt model mặc định.');
+            if (stale || busy) return;
+            if (enabled && makeDefault && !key && !s?.configured && !clearKey)
+              throw Error('Nhập khóa API trước khi đặt model mặc định.');
             if (
               active &&
               (!enabled || clearKey) &&
@@ -187,13 +213,31 @@ function Editor({
       >
         {custom && (
           <>
+            {!s && (
+              <div className="ws-presets">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setName('VILAO');
+                    url('https://api.vilao.ai/v1');
+                    setExact(false);
+                    list('');
+                    fail('');
+                  }}
+                >
+                  Dùng mẫu VILAO
+                </button>
+                <small>Hoặc nhập dịch vụ tương thích OpenAI của bạn.</small>
+              </div>
+            )}
             <label>
               Tên hiển thị
               <input
                 required
                 maxLength={64}
                 name="name"
-                defaultValue={s?.name}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
                 placeholder="AI của phòng tập"
               />
             </label>
@@ -201,12 +245,30 @@ function Editor({
               URL gốc hoặc Chat Completions
               <input
                 required
-                type="url" name="endpoint" maxLength={500}
+                type="url"
+                name="endpoint"
+                maxLength={500}
                 value={endpoint}
                 onChange={(e) => url(e.target.value)}
                 placeholder="https://api.example.com/v1"
               />
             </label>
+            <label className="saas-check">
+              <input type="checkbox" checked={exact} onChange={(e) => setExact(e.target.checked)} />
+              Gửi tới đúng URL trên, không thêm đường dẫn
+            </label>
+            <small>
+              Đích gửi Chat Completions
+              <code>
+                {(() => {
+                  try {
+                    return completionUrl(endpoint, exact);
+                  } catch {
+                    return 'Nhập URL HTTPS hợp lệ';
+                  }
+                })()}
+              </code>
+            </small>
             <label>
               Hoặc nhập OpenAPI 3 (.json)
               <input
@@ -220,6 +282,7 @@ function Editor({
                     if (file.size > 2000000) throw Error('Tối đa 2 MB');
                     const next = importOpenApi(await file.text());
                     url(next.url);
+                    setExact(false);
                     if (next.model) list(next.model);
                     fail('');
                   } catch (err) {
@@ -236,7 +299,9 @@ function Editor({
         <label>
           Model, mỗi dòng một mã
           <textarea
-            rows={3} name="models" spellCheck={false}
+            rows={3}
+            name="models"
+            spellCheck={false}
             required
             value={models}
             onChange={(e) => list(e.target.value)}
@@ -246,9 +311,10 @@ function Editor({
         <label>
           Khóa API
           <input
-            key={endpoint+String(clearKey)}
-            name="key" data-api-key=""
-            disabled={!report.canStoreKey||clearKey}
+            key={endpoint + String(clearKey) + String(exact)}
+            name="key"
+            data-api-key=""
+            disabled={!report.canStoreKey || clearKey}
             type="password"
             autoComplete="new-password"
             minLength={8}
@@ -256,10 +322,19 @@ function Editor({
             placeholder={s?.configured ? 'Để trống để giữ khóa hiện có' : 'Dán khóa của dịch vụ'}
           />
         </label>
-        {s?.configured&&!clearKey&&<small>Để trống để giữ khóa hiện có. Khi thay địa chỉ, hãy nhập khóa của dịch vụ mới.</small>}
+        {s?.configured && !clearKey && (
+          <small>
+            Để trống để giữ khóa hiện có. Khi thay địa chỉ, hãy nhập khóa của dịch vụ mới.
+          </small>
+        )}
         {s?.keySource === 'stored' && (
           <label className="saas-check">
-            <input type="checkbox" name="clear" checked={clearKey} onChange={e=>setClearKey(e.currentTarget.checked)} />
+            <input
+              type="checkbox"
+              name="clear"
+              checked={clearKey}
+              onChange={(e) => setClearKey(e.currentTarget.checked)}
+            />
             Xóa khóa đã lưu, dùng khóa môi trường nếu có
           </label>
         )}
@@ -292,8 +367,8 @@ function Editor({
           </>
         )}
         {error && <p role="alert">{error}</p>}
-        <button className="accent" disabled={busy||stale}>
-          {busy?'Đang lưu…':'Lưu dịch vụ'}
+        <button className="accent" disabled={busy || stale}>
+          {busy ? 'Đang lưu…' : 'Lưu dịch vụ'}
         </button>
       </ValidatedForm>
     </article>

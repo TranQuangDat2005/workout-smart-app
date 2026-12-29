@@ -1,6 +1,8 @@
+import Modal from '../../components/Modal';
+import MuscleMap from './MuscleMap';
 import ValidatedForm from '../../components/ValidatedForm';
 import MaterialIcon from '../../components/MaterialIcon';
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useRef, useMemo, useState } from 'react';
 import {
   archiveCustomExercise,
   restoreCustomExercise,
@@ -18,14 +20,19 @@ const empty: ExerciseInput = { name: '', muscleGroup: '', equipment: '', measure
 
 export default function ExerciseLibrary({
   state,
+  initialMuscle = '',
   onChange,
 }: {
   state: ScheduleState;
+  initialMuscle?: string;
   onChange: (next: ScheduleState) => Promise<void>;
 }) {
+  const editor = useRef<HTMLDetailsElement>(null);
+  const [showMap, setShowMap] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [filter, setFilter] = useState({
     query: '',
-    muscleGroup: '',
+    muscleGroup: initialMuscle,
     equipment: '',
     measureType: '',
   });
@@ -73,6 +80,7 @@ export default function ExerciseLibrary({
         ? updateCustomExercise(state, editingId, draft)
         : createCustomExercise(state, draft);
       await onChange(next);
+      if (editor.current) editor.current.open = false;
       setDraft(empty);
       setEditingId('');
       setDeleted(false);
@@ -86,6 +94,7 @@ export default function ExerciseLibrary({
   function edit(id: string) {
     const exercise = state.library.find((item) => item.id === id);
     if (!exercise) return;
+    if (editor.current) editor.current.open = true;
     setEditingId(id);
     document.getElementById('library-name')?.focus();
     setDraft({
@@ -122,10 +131,11 @@ export default function ExerciseLibrary({
       setError(String((error as Error).message ?? error));
     }
   }
+  const title = editingId ? 'Sửa bài tập tùy chỉnh' : 'Tạo bài tập tùy chỉnh';
   return (
     <>
       <header>
-        <p className="eyebrow">THƯ VIỆN LOCAL</p>
+        <p className="eyebrow">THƯ VIỆN</p>
         <h1>Kho bài tập</h1>
       </header>
       {error && !deleted && (
@@ -133,9 +143,8 @@ export default function ExerciseLibrary({
           {error}
         </p>
       )}
-      <ExerciseCsvImport state={state} onChange={onChange} />
-      <section className="panel">
-        <h2>{editingId ? 'Sửa bài tập tùy chỉnh' : 'Tạo bài tập tùy chỉnh'}</h2>
+      <details ref={editor} className="panel library-create">
+        <summary>{title}</summary>
         <ValidatedForm onSubmit={submit}>
           <label>
             Tên bài tập
@@ -192,13 +201,14 @@ export default function ExerciseLibrary({
               onClick={() => {
                 setEditingId('');
                 setDraft(empty);
+                if (editor.current) editor.current.open = false;
               }}
             >
               Hủy sửa
             </button>
           )}
         </ValidatedForm>
-      </section>
+      </details>
       <section className="panel exercise-library-filters">
         <div className="library-tabs">
           <button
@@ -238,43 +248,91 @@ export default function ExerciseLibrary({
               value={filter.query}
               onChange={(event) => setFilter({ ...filter, query: event.target.value })}
             />
-            <div className="grid exercise-library-fields">
-              <label>
-                Nhóm cơ
-                <select
-                  value={filter.muscleGroup}
-                  onChange={(event) => setFilter({ ...filter, muscleGroup: event.target.value })}
+            <>
+              <div className="plan-switch">
+                <button type="button" aria-pressed={showMap} onClick={() => setShowMap(!showMap)}>
+                  Nhóm cơ
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showFilters}
+                  onClick={() => setShowFilters(!showFilters)}
                 >
-                  <option value="">Tất cả</option>
-                  {groups.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Dụng cụ
-                <select
-                  value={filter.equipment}
-                  onChange={(event) => setFilter({ ...filter, equipment: event.target.value })}
+                  Bộ lọc
+                </button>
+              </div>
+              <Modal
+                open={showMap}
+                title="Chọn nhóm cơ"
+                onClose={() => setShowMap(false)}
+                footer={
+                  <button className="primary" onClick={() => setShowMap(false)}>
+                    Xem {visible.length} bài tập
+                  </button>
+                }
+              >
+                <p className="muted">
+                  {groups.length
+                    ? 'Chạm vào điểm xanh để lọc bài trong kho.'
+                    : 'Hãy thêm bài vào kho để chọn nhóm cơ.'}
+                </p>
+                <MuscleMap
+                  groups={groups}
+                  selected={filter.muscleGroup}
+                  onSelect={(muscleGroup) => setFilter({ ...filter, muscleGroup })}
+                />
+              </Modal>
+              {(filter.muscleGroup || filter.equipment || filter.measureType) && (
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() =>
+                    setFilter({ ...filter, muscleGroup: '', equipment: '', measureType: '' })
+                  }
                 >
-                  <option value="">Tất cả</option>
-                  {equipment.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Kiểu đo
-                <select
-                  value={filter.measureType}
-                  onChange={(event) => setFilter({ ...filter, measureType: event.target.value })}
-                >
-                  <option value="">Tất cả</option>
-                  <option value="reps">Số lần</option>
-                  <option value="duration">Thời lượng</option>
-                </select>
-              </label>
-            </div>
+                  Xóa bộ lọc {filter.muscleGroup} · {visible.length} bài
+                </button>
+              )}
+            </>
+            {showFilters && (
+              <div className="grid exercise-library-fields">
+                <label>
+                  Nhóm cơ
+                  <select
+                    value={filter.muscleGroup}
+                    onChange={(event) => setFilter({ ...filter, muscleGroup: event.target.value })}
+                  >
+                    <option value="">Tất cả</option>
+                    {groups.map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Dụng cụ
+                  <select
+                    value={filter.equipment}
+                    onChange={(event) => setFilter({ ...filter, equipment: event.target.value })}
+                  >
+                    <option value="">Tất cả</option>
+                    {equipment.map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Kiểu đo
+                  <select
+                    value={filter.measureType}
+                    onChange={(event) => setFilter({ ...filter, measureType: event.target.value })}
+                  >
+                    <option value="">Tất cả</option>
+                    <option value="reps">Số lần</option>
+                    <option value="duration">Thời lượng</option>
+                  </select>
+                </label>
+              </div>
+            )}
           </>
         )}
       </section>
@@ -349,6 +407,7 @@ export default function ExerciseLibrary({
           </button>
         </div>
       )}
+      <ExerciseCsvImport state={state} onChange={onChange} />
     </>
   );
 }

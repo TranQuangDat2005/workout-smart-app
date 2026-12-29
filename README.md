@@ -1,9 +1,6 @@
 # WorkoutSmartApp V2
 
-Ứng dụng tập luyện và dinh dưỡng cá nhân, gồm hai runtime dùng chung một bộ React/TypeScript:
-
-- **Desktop (Tauri 2, Rust, SQLite):** local-first, một hồ sơ trên mỗi máy, không cần tài khoản. Đồng bộ OneDrive mã hóa là tùy chọn.
-- **Web (Node + PostgreSQL):** nhiều tài khoản, cookie phiên HttpOnly, dữ liệu lưu trên máy chủ theo chủ sở hữu.
+Bản SaaS dùng chung tài khoản và dữ liệu trên máy chủ Node + PostgreSQL cho web, Windows và Android. Mã giao diện dùng React/TypeScript. Bản cài đặt do workflow clients.yml tạo từ clients/src-tauri dùng Tauri 2. Thư mục web/src-tauri thuộc bản desktop độc lập cũ.
 
 Trợ lý AI là tùy chọn. Trên web, khóa API nằm ở máy chủ và mỗi câu hỏi được gửi riêng lẻ tới nhà cung cấp đang chọn.
 
@@ -12,9 +9,9 @@ Trợ lý AI là tùy chọn. Trên web, khóa API nằm ở máy chủ và mỗ
 - Node.js 26 và npm.
 - Để build desktop: Rust stable kèm rustfmt và Tauri CLI. Máy hiện tại có sẵn toolchain trong `.toolchains/` (không thuộc Git); máy khác cần cài Rust trước.
 
-## Windows, Android và web ngoại tuyến
+## Windows, Android và web
 
-Xem [WorkoutSmart Sync](docs/sync-clients.md) để tải bộ cài và đồng bộ dữ liệu. Bản desktop cũ vẫn lưu hồ sơ riêng.
+Xem [cách cấu hình dịch vụ](docs/saas-clients.md) và [tải bộ cài](docs/sync-clients.md). Mở menu → Bản đồ cơ để lọc kho theo hình người.
 
 ## Tự host trên laptop Linux hoặc VPS
 

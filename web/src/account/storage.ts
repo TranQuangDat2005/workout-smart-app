@@ -17,16 +17,25 @@ export interface AccountState {
   assistant?: {
     providers: WebAssistantProvider[];
     managed?: boolean;
+    brand?: string;
     used?: number;
     limit?: number;
+    monthly?: number | null;
+    usedMonth?: number;
   };
 }
 let current: AccountState | undefined;
 let saving = false;
-let storeLocal: ((changes: Record<string, string>) => Promise<void>) | undefined;
 
 export async function request<T>(route: string, data?: unknown): Promise<T> {
-  if (bridge) return nativeRequest<T>(route, data);
+  if (bridge) {
+    try {
+      return await nativeRequest<T>(route, data);
+    } catch (err) {
+      if (current && (err as { status?: number })?.status === 401) location.reload();
+      throw typeof err === 'string' ? new Error(err) : err;
+    }
+  }
   const response = await fetch('/api/account/' + route, {
     method: data === undefined ? 'GET' : 'POST',
     headers:
@@ -36,22 +45,21 @@ export async function request<T>(route: string, data?: unknown): Promise<T> {
   });
   const payload = await response.json();
   if (!response.ok) {
-    if (current && !storeLocal && response.status === 401) window.location.reload();
+    if (current && response.status === 401) window.location.reload();
     throw Object.assign(new Error(payload.error), { status: response.status });
   }
   return payload as T;
 }
 
-export function attachAccount(state: AccountState | undefined, save?: typeof storeLocal) {
+export function attachAccount(state: AccountState | undefined) {
   current = state;
-  storeLocal = save;
 }
 export function managedAI() {
   return current?.assistant?.managed ? current.assistant : undefined;
 }
 export async function updateManagedStatus() {
   const service = managedAI();
-  if (!service || bridge) return;
+  if (!service) return;
   const next = await request<NonNullable<AccountState['assistant']>>('ai-status');
   if (service === managedAI()) Object.assign(service, next);
 }
@@ -98,6 +106,7 @@ export async function askWebAssistant(providerId: string, prompt: string) {
       prompt,
     });
     service.used = result.used;
+    if (service.usedMonth != null) service.usedMonth++;
     service.limit = result.limit;
     return result;
   }
@@ -127,7 +136,6 @@ export function readItem(key: string) {
   return current ? (current.documents[key] ?? null) : localStorage.getItem(key);
 }
 export async function writeItems(changes: Record<string, string>) {
-  if (storeLocal) return storeLocal(changes);
   const account = current;
   if (!account) {
     for (const [key, value] of Object.entries(changes)) localStorage.setItem(key, value);

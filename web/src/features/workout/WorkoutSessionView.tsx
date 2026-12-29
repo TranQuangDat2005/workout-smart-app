@@ -1,3 +1,4 @@
+import { WeightTrend } from './WeightTrend';
 import ValidatedForm from '../../components/ValidatedForm';
 import { decimal } from '../../components/fieldValidation';
 import MaterialIcon from '../../components/MaterialIcon';
@@ -17,7 +18,7 @@ import {
   trainingVolume,
   WorkoutSession,
 } from '../../domain/workout';
-import { saveSession } from '../../desktop/workoutStore';
+import { loadSessions, saveSession } from '../../desktop/workoutStore';
 
 interface SetDraft {
   reps: string;
@@ -56,6 +57,11 @@ export default function WorkoutSessionView({
   onFinish: (session: WorkoutSession) => void;
   onBack: () => void;
 }) {
+  const [history] = useState(() =>
+    loadSessions()
+      .filter((s) => s.status === 'completed')
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt)),
+  );
   const [session, setSession] = useState(initial);
   const [rest, setRest] = useState(0);
   const [error, setError] = useState('');
@@ -114,7 +120,7 @@ export default function WorkoutSessionView({
         reps: target.reps === undefined ? undefined : Number(draft.reps),
         durationSeconds:
           target.durationSeconds === undefined ? undefined : Number(draft.durationSeconds),
-        weightKg: draft.weightKg?decimal(draft.weightKg):0,
+        weightKg: draft.weightKg ? decimal(draft.weightKg) : 0,
         rpe: draft.rpe ? decimal(draft.rpe) : undefined,
         rir: draft.rir ? decimal(draft.rir) : undefined,
         painScore: draft.painScore ? Number(draft.painScore) : undefined,
@@ -191,6 +197,8 @@ export default function WorkoutSessionView({
   }
 
   const exercises = sessionExercises(session);
+  const planned = exercises.reduce((sum, slot) => sum + slot.exercise.sets, 0);
+  const completed = session.sets.length;
   const visibleExercises = session.focusedExerciseId
     ? exercises.filter((item) => item.slotId === session.focusedExerciseId)
     : exercises;
@@ -211,6 +219,12 @@ export default function WorkoutSessionView({
           Kết thúc buổi
         </button>
       </header>
+      <div className="set-progress">
+        <span>
+          {completed} / {planned} hiệp
+        </span>
+        <progress aria-label="Tiến độ hiệp tập" value={completed} max={planned || 1} />
+      </div>
       {error && <p role="alert">{error}</p>}
       {rest > 0 && (
         <div className="rest-banner">
@@ -233,6 +247,42 @@ export default function WorkoutSessionView({
           const next = nextSetNumber(session, item.exerciseId);
           const editingThis = editing?.exerciseId === item.exerciseId ? editing : undefined;
           const index = exercises.findIndex((entry) => entry.slotId === slot.slotId);
+          const stepper = (
+            field: 'weightKg' | 'reps' | 'durationSeconds',
+            unit: string,
+            step: number,
+            min: number,
+            max: number,
+          ) => {
+            const raw = draft[field].trim().replace(',', '.');
+            const value = Number(raw);
+            return (
+              <div className="set-adjust">
+                {[-1, 1].map((dir) => {
+                  const adjusted = Math.min(max, Math.max(min, value + dir * step));
+                  return (
+                    <button
+                      type="button"
+                      key={dir}
+                      disabled={saving || !Number.isFinite(value) || adjusted === value}
+                      aria-label={(dir < 0 ? 'Giảm ' : 'Tăng ') + step + ' ' + unit}
+                      onClick={() => updateDraft(item.exerciseId, field, String(adjusted))}
+                    >
+                      {dir < 0 ? '−' : '+'}
+                      {String(step).replace('.', ',')}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          };
+          const following = exercises
+            .slice(index + 1)
+            .find(
+              (entry) =>
+                !entry.skipped &&
+                nextSetNumber(session, entry.exercise.exerciseId) <= entry.exercise.sets,
+            );
           const candidates = library.filter(
             (exercise) =>
               !exercise.archivedAt &&
@@ -240,9 +290,13 @@ export default function WorkoutSessionView({
               !effectiveIds.has(exercise.id),
           );
           return (
-            <article className="session-exercise" key={slot.slotId}>
+            <article className="session-exercise" key={slot.slotId} id={'slot-' + slot.slotId}>
               <div>
-                <h2>{name(item.exerciseId)}</h2>
+                <span className="eyebrow">
+                  Bài {index + 1} / {exercises.length} ·{' '}
+                  {library.find((e) => e.id === item.exerciseId)?.muscleGroup}
+                </span>
+                <h2 tabIndex={-1}>{name(item.exerciseId)}</h2>
                 <p>
                   {item.sets} hiệp mục tiêu ·{' '}
                   {item.reps ? `${item.reps} lần` : `${item.durationSeconds} giây`} · nghỉ{' '}
@@ -260,6 +314,7 @@ export default function WorkoutSessionView({
                 ) : null}
                 {item.exerciseId !== slot.slotId && <p>Thay cho {name(slot.slotId)}</p>}
               </div>
+              {!slot.skipped && <WeightTrend sessions={history} id={item.exerciseId} />}
               <div className="session-actions">
                 <button
                   className="secondary"
@@ -314,7 +369,13 @@ export default function WorkoutSessionView({
                     <label>
                       Số lần thực tế
                       <input
-                        type="number" required min="1" max="10000" step="1" value={draft.reps}
+                        type="number"
+                        inputMode="numeric"
+                        required
+                        min="1"
+                        max="10000"
+                        step="1"
+                        value={draft.reps}
                         onChange={(event) =>
                           updateDraft(item.exerciseId, 'reps', event.target.value)
                         }
@@ -324,7 +385,13 @@ export default function WorkoutSessionView({
                     <label>
                       Thời lượng thực tế (giây)
                       <input
-                        type="number" required min="1" max="86400" step="1" value={draft.durationSeconds}
+                        type="number"
+                        inputMode="numeric"
+                        required
+                        min="1"
+                        max="86400"
+                        step="1"
+                        value={draft.durationSeconds}
                         onChange={(event) =>
                           updateDraft(item.exerciseId, 'durationSeconds', event.target.value)
                         }
@@ -334,16 +401,25 @@ export default function WorkoutSessionView({
                   <label>
                     Tạ (kg)
                     <input
-                      type="text" inputMode="decimal" data-decimals="1" data-half="true"
+                      type="text"
+                      inputMode="decimal"
+                      data-decimals="1"
+                      data-half="true"
                       min="0"
                       step="0.5"
-                      placeholder="0 nếu không dùng tạ"
+                      placeholder="0"
                       value={draft.weightKg}
                       onChange={(event) =>
                         updateDraft(item.exerciseId, 'weightKg', event.target.value)
                       }
                     />
                   </label>
+                  <div className="adjust-row">
+                    {item.reps !== undefined
+                      ? stepper('reps', 'lần', 1, 1, 10000)
+                      : stepper('durationSeconds', 'giây', 5, 1, 86400)}
+                    {stepper('weightKg', 'kg', 0.5, 0, Number.MAX_SAFE_INTEGER)}
+                  </div>
                   <details
                     className="more-options effort"
                     key={editingThis?.setNumber ?? 0}
@@ -359,7 +435,10 @@ export default function WorkoutSessionView({
                       <label>
                         RPE
                         <input
-                          type="text" inputMode="decimal" data-decimals="1" data-half="true"
+                          type="text"
+                          inputMode="decimal"
+                          data-decimals="1"
+                          data-half="true"
                           min="1"
                           max="10"
                           step="0.5"
@@ -372,7 +451,10 @@ export default function WorkoutSessionView({
                       <label>
                         RIR
                         <input
-                          type="text" inputMode="decimal" data-decimals="1" data-half="true"
+                          type="text"
+                          inputMode="decimal"
+                          data-decimals="1"
+                          data-half="true"
                           min="0"
                           max="10"
                           step="0.5"
@@ -479,13 +561,27 @@ export default function WorkoutSessionView({
                     ))}
                 </ol>
               )}
+              {following && !slot.skipped && !session.focusedExerciseId && (
+                <button
+                  type="button"
+                  className="up-next"
+                  onClick={() => {
+                    const nextArticle = document.getElementById('slot-' + following.slotId);
+                    nextArticle?.scrollIntoView({ block: 'start' });
+                    nextArticle?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+                  }}
+                >
+                  Tiếp theo <strong>{name(following.exercise.exerciseId)}</strong>
+                  <MaterialIcon name="chevron_right" />
+                </button>
+              )}
             </article>
           );
         })}
       </div>
       <footer className="session-summary">
         <span>
-          Đã ghi {session.sets.length} hiệp · Volume {trainingVolume(session).toFixed(1)} kg
+          Đã ghi {session.sets.length} hiệp · Tổng {trainingVolume(session).toFixed(1)} kg
         </span>
         {onToggleAssistant && (
           <button

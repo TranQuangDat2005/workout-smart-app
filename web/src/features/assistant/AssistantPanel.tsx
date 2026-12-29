@@ -1,3 +1,4 @@
+import { useChatViewport } from '../../useChatViewport';
 import ChangeReview from './ChangeReview';
 import AssistantMarkdown from './AssistantMarkdown';
 import CoachAccess from './CoachAccess';
@@ -125,7 +126,7 @@ export default function AssistantPanel({
     };
   }, [open, hosted]);
   useEffect(() => {
-    if (hosted && !offlineChoice && hostedId !== webProviderId) {
+    if (hosted && !offlineChoice && hostedId !== webProviderId && !hosted.providers.some(p=>p.id===webProviderId)) {
       setWebProviderId(hostedId);
       setWeeklySetup(false);
       setScopes([]);
@@ -503,12 +504,13 @@ export default function AssistantPanel({
         setError((caught as Error).message);
       }
   }
+  useChatViewport(open);
   if (!open) return null;
   return (
     <aside className="assistant-panel" aria-label="Trợ lý AI">
       <header className="assistant-panel-header">
         <h2>
-          <MaterialIcon name="auto_awesome" /> WorkoutSmart AI
+          <MaterialIcon name="auto_awesome" /> <span title={hosted?.brand}>{hosted?.brand||'WorkoutSmart AI'}</span>
         </h2>
         <div className="assistant-panel-tools">
           {!native && messages.length > 0 && (
@@ -982,7 +984,7 @@ export default function AssistantPanel({
 
           {hosted && remoteWeb && (
             <small className="chat-help">
-              AI hôm nay · {hosted.used} / {hosted.limit} lượt
+              AI hôm nay · {hosted.used} / {hosted.limit} lượt{hosted.monthly!=null&&<> · Tháng {hosted.usedMonth} / {hosted.monthly}</>}
             </small>
           )}
           <small className="chat-help">

@@ -147,6 +147,14 @@ test("SaaS roles, service key isolation, quota races, sessions and registration"
     403,
   );
   await assert.rejects(provisionAdmin(url, email, password));
+  const catalog=await call('billing',undefined,member);
+  assert.equal(catalog.status,200);
+  assert.equal((await catalog.json()).mode,'off');
+  assert.equal((await call('billing',{action:'buy',email:admin},member)).status,403);
+  const unsigned=await fetch('http://127.0.0.1:'+server.address().port+'/api/account/payos-webhook',{
+    method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:'{}'
+  });
+  assert.equal(unsigned.status,400);
   const initial = await list();
   assert.equal(initial.history.length, 7);
   assert.equal(initial.stats.members, 2);

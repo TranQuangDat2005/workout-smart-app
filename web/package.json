@@ -10,7 +10,7 @@
   "type": "module",
   "scripts": {
     "start": "node ../backend/web/start.mjs",
-    "test:accounts": "node --test ../backend/web/saas.test.mjs ../backend/web/custom-provider.test.mjs ../backend/web/accounts.test.mjs ../backend/web/migrations.test.mjs ../backend/web/server.test.mjs",
+    "test:accounts": "node --test ../backend/web/commerce.test.mjs ../backend/web/saas.test.mjs ../backend/web/custom-provider.test.mjs ../backend/web/accounts.test.mjs ../backend/web/migrations.test.mjs ../backend/web/server.test.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",

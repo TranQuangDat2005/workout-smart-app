@@ -33,8 +33,8 @@ const storedCost = stored => {
 };
 const encodeHash = (cost, hash) => `scrypt$${cost.N}$${cost.r}$${cost.p}$${hash.toString('hex')}`;
 
-async function body(req, limit = maxBytes) {
-  if (req.headers['content-type'] !== 'application/json' || req.headers['x-workout-request'] !== '1') fail(403, 'Yêu cầu không hợp lệ');
+async function body(req, limit = maxBytes, webhook = false) {
+  if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json' || (!webhook && req.headers['x-workout-request'] !== '1')) fail(403, 'Yêu cầu không hợp lệ');
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
@@ -90,6 +90,7 @@ export async function accountApi(connectionString, { secure = true, saas = false
     try {
       const route = req.url;
       const writing = req.method === 'POST';
+      if(managed && writing && route==='/api/account/payos-webhook')return send(await managed.webhook(await body(req,16384,true)));
       const isAssistant = route === '/api/account/assistant';
       const credentials = writing && ['/api/account/register','/api/account/login'].includes(route);
       let user, token;
@@ -101,7 +102,12 @@ export async function accountApi(connectionString, { secure = true, saas = false
       }
       const adminRoute=route==='/api/account/admin';
       if(adminRoute&&(!managed||!user.is_admin))fail(403,'Chỉ dành cho quản trị viên.');
-      const data = writing ? await body(req,(isAssistant || adminRoute || credentials) ? 32768 : maxBytes) : {};
+      const data = writing ? await body(req,(isAssistant || adminRoute || credentials || route==='/api/account/billing') ? 32768 : maxBytes) : {};
+      if(managed && route==='/api/account/billing'){
+        if(req.method==='GET')return send(await managed.catalog(user));
+        if(writing&&data.action==='buy')return send(await managed.buy(user,data));
+        fail(400,'Thao tác không hợp lệ.');
+      }
       if(adminRoute && writing)return send(data.action==='list'?await managed.dashboard(user,data):await managed.update(user,data));
       if (credentials) {
         const { password } = data;

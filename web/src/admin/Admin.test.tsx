@@ -191,3 +191,17 @@ test('blocks duplicate models before saving a provider', () => {
   expect(screen.getByRole('alert')).toHaveTextContent(/bị lặp/i);
   expect(api).not.toHaveBeenCalledWith('admin', expect.objectContaining({ action: 'service' }));
 });
+
+test('opens the admin menu and restores focus after choosing an action', () => {
+  const toggle = screen.getByRole('button', { name: 'Mở điều hướng' });
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('button', {name:'Đóng điều hướng'})).toHaveFocus();
+  click('Thành viên');
+  expect(screen.getByRole('heading',{name:'Thành viên', level:1})).toBeInTheDocument();
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(toggle).toHaveFocus();
+  fireEvent.click(toggle);
+  fireEvent.keyDown(window, {key:'Escape'});
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});

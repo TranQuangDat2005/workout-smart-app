@@ -369,40 +369,12 @@
   background: #12372a;
   color: #87e5bf;
 }
-.saas-mobile {
-  display: none;
-}
 @media (max-width: 980px) {
   .saas {
     display: block;
   }
-  .saas aside {
-    height: auto;
-    position: static;
-    padding: 16px 18px 0;
-    border-bottom: 1px solid var(--s-line);
-  }
-  .saas nav,
-  .saas-mobile {
-    display: flex;
-    gap: 6px;
-    justify-content: space-between;
-  }
-  .saas-mobile {
-    margin-top: 26px;
-  }
-  .saas-brand {
-    margin: 0;
-  }
-  .saas aside > small,
-  .saas footer,
   .saas header small {
     display: none;
-  }
-  .saas nav button {
-    justify-content: center;
-    margin-block: 12px;
-    padding: 10px 4px;
   }
   .saas main {
     padding: 24px 18px 40px;
@@ -428,12 +400,7 @@
     font-size: 23px;
     margin: auto 0;
   }
-  .saas nav button {
-    flex-direction: column;
-    gap: 4px;
-    font-size: 11px;
-    white-space: nowrap;
-  }
+
   .saas header {
     margin-bottom: 16px;
   }

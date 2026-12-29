@@ -27,6 +27,10 @@ test('mounts only the authenticated workspace and sends logout for that session'
   await screen.findByText('Workspace');
   expect(attachAccount).toHaveBeenCalledWith(state);
   api.mockRejectedValueOnce(new Error('Thử lại'));
+  const dialog=screen.getByRole('dialog',{hidden:true}) as HTMLDialogElement;
+  dialog.showModal=()=>dialog.setAttribute('open','');
+  dialog.close=()=>dialog.removeAttribute('open');
+  fireEvent.click(screen.getByRole('button',{name:'Mở menu tài khoản'}));
   fireEvent.click(screen.getByRole('button',{name:'Đăng xuất'}));
   expect((await screen.findByRole('alert')).textContent).toEqual('Thử lại');
   expect(api).toHaveBeenCalledWith('logout',{email:state.email});

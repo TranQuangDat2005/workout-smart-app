@@ -1,0 +1,3 @@
+# 046 — Dùng tài khoản web cho cả ba nền tảng
+
+Chỉ chủ dịch vụ được cấu hình địa chỉ HTTPS. Khi chưa có cấu hình, client phải báo dịch vụ chưa sẵn sàng và không cho nhập địa chỉ. Khi mở web, APK hoặc EXE, ứng dụng phải dùng tài khoản và dữ liệu từ máy chủ web. Khi mất mạng, ứng dụng phải báo lỗi kết nối hoặc lưu, không tự chuyển sang hồ sơ ngoại tuyến. Khi nâng cấp, ứng dụng không được xóa bản sao hồ sơ cũ hoặc tự tải dữ liệu cũ lên web. Khi mở menu chính, người dùng phải vào được Bản đồ cơ và lọc kho theo nhóm cơ từ hình người. Khi push nhánh feature/intelligent-pt-nutrition, CI phải kiểm tra API dùng chung và xuất APK cùng bộ cài EXE từ cùng commit.

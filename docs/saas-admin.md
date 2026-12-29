@@ -1,5 +1,7 @@
 # WorkoutSmart SaaS
 
+Xem [thiết lập gói, hạn mức token, kho kiến thức và payOS](workoutsmart-ai-billing.md) cho Feature 042.
+
 ## Khởi tạo trên máy chủ
 
 Compose bật WORKOUTSMART_SAAS=1 theo mặc định. Khi chạy Node trực tiếp, đặt biến này trên máy chủ. Dùng PostgreSQL riêng cho ứng dụng và sao lưu trước khi nâng cấp. Migration 0003 giữ nguyên dữ liệu và quyền thành viên của các tài khoản đã có. Không có tài khoản mặc định hay cơ chế cấp quyền cho người đăng ký đầu tiên.

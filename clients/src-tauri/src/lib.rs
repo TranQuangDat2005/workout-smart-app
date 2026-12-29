@@ -5,47 +5,52 @@ use serde_json::{json, Value};
 use std::{sync::Mutex, time::Duration};
 use tauri::{Manager, State};
 
-struct Store(Mutex<Connection>, Client);
+struct Store(Mutex<Connection>, Client, std::sync::OnceLock<String>);
 type Result<T> = std::result::Result<T, String>;
 
 fn local_error<T>(_: T) -> String {
     "Không thể đọc hoặc ghi SQLite trên thiết bị.".into()
 }
 
-#[tauri::command]
-fn load_snapshot(store: State<'_, Store>) -> Result<Option<String>> {
-    store
-        .0
-        .lock()
-        .map_err(local_error)?
-        .query_row("SELECT body FROM snapshot WHERE id=1", [], |r| r.get(0))
-        .optional()
-        .map_err(local_error)
+// Only the operator can set the service. Never take a destination from login input.
+const DISCOVERY: &str = "https://raw.githubusercontent.com/TranQuangDat2005/workout-smart-app/refs/heads/main/deploy/workoutsmart-client.json";
+const UNAVAILABLE: &str = "Dịch vụ WorkoutSmart chưa sẵn sàng. Vui lòng thử lại sau.";
+
+fn service_url(value: &str) -> Result<String> {
+    let origin = value.trim().trim_end_matches('/');
+    endpoint(origin, "state")?;
+    Ok(origin.to_owned())
 }
 
 #[tauri::command]
-fn save_snapshot(
-    store: State<'_, Store>,
-    body: Option<String>,
-    previous: Option<String>,
-) -> Result<()> {
-    let mut db = store.0.lock().map_err(local_error)?;
-    let tx = db.transaction().map_err(local_error)?;
-    let old: Option<String> = tx
-        .query_row("SELECT body FROM snapshot WHERE id=1", [], |r| r.get(0))
-        .optional()
-        .map_err(local_error)?;
-    if previous != old {
-        return Err("Dữ liệu đã đổi. Hãy mở lại ứng dụng.".into());
+async fn service_origin(store: State<'_, Store>) -> Result<String> {
+    if let Some(origin) = store.2.get() {
+        return Ok(origin.clone());
     }
-    if let Some(value) = body {
-        tx.execute("INSERT OR REPLACE INTO snapshot VALUES(1,?1)", [value])
-            .map_err(local_error)?;
+    let configured = option_env!("WORKOUTSMART_API_ORIGIN").unwrap_or("").trim();
+    let origin = if configured.is_empty() {
+        // Public deployment metadata only. No user credentials or account data.
+        let mut res = store
+            .1
+            .get(DISCOVERY)
+            .send()
+            .await
+            .map_err(|_| UNAVAILABLE)?
+            .error_for_status()
+            .map_err(|_| UNAVAILABLE)?;
+        let mut bytes = Vec::new();
+        while let Some(part) = res.chunk().await.map_err(|_| UNAVAILABLE)? {
+            if bytes.len() + part.len() > 2048 {
+                return Err(UNAVAILABLE.into());
+            }
+            bytes.extend_from_slice(&part);
+        }
+        let config: Value = serde_json::from_slice(&bytes).map_err(|_| UNAVAILABLE)?;
+        service_url(config["apiOrigin"].as_str().ok_or(UNAVAILABLE)?).map_err(|_| UNAVAILABLE)?
     } else {
-        tx.execute_batch("DELETE FROM snapshot; DELETE FROM session;")
-            .map_err(local_error)?;
-    }
-    tx.commit().map_err(local_error)
+        service_url(configured).map_err(|_| UNAVAILABLE)?
+    };
+    Ok(store.2.get_or_init(|| origin).clone())
 }
 
 fn endpoint(origin: &str, route: &str) -> Result<Url> {
@@ -54,7 +59,14 @@ fn endpoint(origin: &str, route: &str) -> Result<Url> {
         || url.origin().ascii_serialization() != origin
         || !matches!(
             route,
-            "state" | "login" | "register" | "logout" | "assistant"
+            "state"
+                | "login"
+                | "register"
+                | "logout"
+                | "assistant"
+                | "ai-status"
+                | "billing"
+                | "admin"
         )
     {
         return Err("Chỉ dùng tên miền HTTPS và API WorkoutSmart.".into());
@@ -66,10 +78,10 @@ fn endpoint(origin: &str, route: &str) -> Result<Url> {
 #[tauri::command]
 async fn account_request(
     store: State<'_, Store>,
-    origin: String,
     route: String,
     body: Option<Value>,
 ) -> Result<Value> {
+    let origin = store.2.get().ok_or(UNAVAILABLE)?.clone();
     let url = endpoint(&origin, &route)?;
     let mut request = if let Some(data) = body {
         store
@@ -149,20 +161,33 @@ pub fn run() {
         std::fs::create_dir_all(&dir)?;
         let db = Connection::open(dir.join("sync.sqlite"))?;
         db.execute_batch("PRAGMA secure_delete=ON;
-            CREATE TABLE IF NOT EXISTS snapshot(id INTEGER PRIMARY KEY CHECK(id=1),body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS session(id INTEGER PRIMARY KEY CHECK(id=1),origin TEXT NOT NULL,cookie TEXT NOT NULL);")?;
         let client = Client::builder().https_only(true).redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(25)).build()?;
-        app.manage(Store(Mutex::new(db),client));
+        app.manage(Store(Mutex::new(db),client,Default::default()));
         Ok(())
-    }).invoke_handler(tauri::generate_handler![load_snapshot,save_snapshot,account_request,ai::ask_provider])
-        .run(tauri::generate_context!()).expect("WorkoutSmart Sync");
+    }).invoke_handler(tauri::generate_handler![service_origin,account_request,ai::ask_provider])
+        .run(tauri::generate_context!()).expect("WorkoutSmart");
 }
 
 #[test]
 fn limits_endpoints() {
     assert!(endpoint("https://fit.example.org", "state").is_ok());
-    for origin in ["http://host", "https://host/path", "https://a@host"] {
+    assert_eq!(
+        service_url("https://fit.example.org/").unwrap(),
+        "https://fit.example.org"
+    );
+    for route in ["ai-status", "admin", "billing"] {
+        assert!(endpoint("https://fit.example.org", route).is_ok());
+    }
+    for origin in [
+        "",
+        "http://host",
+        "https://host/path",
+        "https://a@host",
+        "https://host?query",
+        "https://host#fragment",
+    ] {
         assert!(endpoint(origin, "login").is_err());
     }
     assert!(endpoint("https://host", "../other").is_err());

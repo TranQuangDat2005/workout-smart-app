@@ -1579,3 +1579,44 @@ Yêu cầu của User: nâng giới hạn dòng của file nhập thực phẩm 
 - Gate C — Dùng ValidatedForm và fieldValidation cho các biểu mẫu. Kiểm tra trường bắt buộc, số thập phân, giới hạn, khóa, email, tệp, ngày và tổng macro. Tách dữ liệu đang sửa khỏi lượng thực phẩm đã lưu. Sửa quản lý hạn mức, model, thao tác xóa khóa và bảo vệ phiên bản cấu hình. Cập nhật web/scripts/test-offline.mjs theo hồ sơ bắt buộc.
 - Gate D — Jest 220/220 trong 42 bộ. Coverage theo câu lệnh của bốn module mới đạt 90–100%. Node --test 20/20 trên PostgreSQL cục bộ tách schema. TypeScript, Vite và ESLint không lỗi. Còn 3 cảnh báo trong SyncApp và cảnh báo kích thước chunk.
 - Gate E — Edge trên màn hình 1366 px và 375 px đã kiểm tra đăng ký, bổ sung hồ sơ cũ, chat với phản hồi mô phỏng, model trùng, hạn mức sai, lưu hạn mức, khóa và mở khóa thành viên. Kiểm thử offline qua tải lại, lưu, đồng bộ hai chiều và giải quyết xung đột với cầu nối Tauri mô phỏng. Bản thử 127.0.0.1:5180 trả nội dung mới và chặn API khi chưa đăng nhập. Người dùng yêu cầu push lên nhánh feature/intelligent-pt-nutrition để thử CI.
+
+## 042 — Gói dịch vụ, RAG và payOS · 28/12/2026
+
+- Gate A — Kiểm tra trạng thái Git sạch tại cd46bcb, General Spec, đặc tả 040, 041 và API hiện có. Mỗi tài khoản chỉ thấy một model, hạn mức theo ngày, chưa có quản lý gói và đối soát. Yêu cầu mới mở rộng quản trị và thanh toán.
+- Gate B — Lập specs/042-ai-billing/spec.md, giữ chế độ tự quản, sao lưu mã dài ngoài repo. Thử cục bộ trước khi chủ ứng dụng quyết định phát hành.
+
+- Gate C · 29/12/2026 — PostgreSQL 0004 và 0005, commerce, meter, payos, retrieval, saas và account API. Bổ sung chọn model theo gói, tra cứu văn bản, hạn mức và xác minh đơn. Admin và bảng giá React áp dụng ui-ux-pro-max tại c5bf3c9, thiết kế từ truy vấn fitness SaaS dashboard subscriptions, pricing-page-cta, focus modal và hướng dẫn React. Không cài phụ thuộc hệ thống. Chi tiết vận hành trong docs/workoutsmart-ai-billing.md.
+- Gate D — Node --experimental-test-coverage --test backend/web/*.test.mjs qua 22/22 trên PostgreSQL thử. Kiểm tra webhook trùng, sai chữ ký, sai tiền, cấp quyền, hạn mức, RAG và quyền quản trị. Jest 225/225 trong 43 bộ. Coverage câu lệnh các module React mới từ 89%, dòng các module API mới từ 97%. tsc -b và Vite build đạt. ESLint không lỗi, 3 cảnh báo cũ của SyncApp. Vite cảnh báo kích thước chunk.
+- Gate E — Edge dùng schema biệt lập, phản hồi AI giả lập. Kiểm tra cấu hình VILAO và URL khác, RAG tiếng Việt, mua và duyệt gói thử, đăng ký và khóa thành viên. Kiểm tra bố cục ở 375, 768, 1024, 1366 px và sửa độ tương phản tiêu đề. Nạp bản cục bộ cổng 5180, HTTP 200 và billing trả 401 khi chưa đăng nhập. Chưa gọi dịch vụ bằng khóa thật, chưa xác minh webhook bên ngoài, chưa build native và chưa push. Đợi chủ ứng dụng duyệt.
+
+## 043 — Trải nghiệm thành viên · 29/12/2026
+
+- Gate A — Kiểm tra Git, General Spec, web/DESIGN.md, cấu trúc giao diện và luồng thành viên. Giữ thay đổi 042 đang duyệt. Sao lưu web/src ra ngoài repository.
+- Gate B — Ghi specs/043-member-experience/spec.md. Dùng UI UX Pro Max với truy vấn fitness workout tracker mobile, sticky navigation, keyboard input, touch và React. Duy trì bộ chữ Inter và SVG nội bộ cho bản ngoại tuyến.
+- Gate C — Theo yêu cầu mới, tập trung vào ứng dụng Android Tauri. Đối chiếu ảnh Fitness22 trên Google Play và ảnh điện thoại do người dùng gửi. Ghi plan.md. Dùng màu #101010 và #00d992, SVG lưu sẵn, điều hướng dưới, hồ sơ và đăng nhập, lịch tuần, lộ trình bốn tuần, lọc theo nhóm cơ, nhập hiệp, đồ thị, dinh dưỡng và khung chat thích ứng vùng nhìn thấy.
+- Gate D — TypeScript và Vite production thành công. ESLint không lỗi, còn 3 cảnh báo cũ ở SyncApp. Vite cảnh báo gói chính 547,45 kB. 44 bộ Jest, 229 kiểm thử đạt. Bốn component mới có độ phủ dòng 100%, độ phủ nhánh từ 91,66%. Kiểm tra offline, đồng bộ, liên kết tài khoản và xử lý xung đột đạt trên dữ liệu tách biệt.
+- Gate E — web/scripts/test-android-ui.mjs chạy trên Edge mô phỏng Android có cầu Tauri giả lập và dữ liệu tổng hợp. Đã thử 360, 375, 390, 412 px, điều hướng, giữ hiệp sau tải lại, biểu đồ sáu buổi, lọc cơ và màn hình chat thấp. Không phát hiện tràn ngang trong các trạng thái kiểm tra. Cần duyệt ảnh trước khi đóng gói và kiểm tra máy thật. Chưa gọi nhà cung cấp AI thật, tạo APK hay push.
+
+## 044 — Giao diện thành viên dùng chung
+- Gate A — Kiểm tra Git, General Spec, spec 043 và các nhánh androidApp. Đã sao lưu web/src ngoài kho mã. Bảo toàn 042, 043 và dữ liệu người dùng.
+- Gate B — specs/044-responsive-members/spec.md ghi yêu cầu mới thay cho giới hạn Android của đợt trước. Tách hành vi nền tảng khỏi bố cục và kiểm tra co giãn.
+- Gate C — Hợp nhất giao diện thành viên. Thay điều kiện Android bằng member-ui.css, truy vấn kích thước vùng nội dung, useChatViewport và giao diện chung. Giữ riêng xác thực, đồng bộ và quyền quản trị. Bổ sung thao tác tài khoản trên điện thoại và giữ bản nháp khi đổi kích thước.
+- Gate D — TypeScript, build Vite và 230/230 kiểm thử Jest đạt. ESLint không lỗi, còn 3 cảnh báo SyncApp. Vite cảnh báo gói chính 546,27 kB. Phát hiện và sửa chênh lệch tên truy cập nút ngày, khoảng cách nhãn, cập nhật truy vấn theo tên trường và nhãn tiếng Việt. Playwright Edge 23/23 đạt, chạy lại 6/6 kịch bản bố cục và khả năng truy cập sau chỉnh nhãn lưu trữ. Đồng bộ ngoại tuyến và mô phỏng Tauri qua test-offline.mjs và test-android-ui.mjs đạt.
+- Gate E — Đã mở hai tab tại 127.0.0.1 cổng 5180 và 5190 trên Edge. Cùng tệp JS index-BOZWOVNA, HTTP 200. 11 kích thước từ 320 đến 1536 không tràn ngang ở trang hôm nay, đổi điều hướng ở 900 px. Dữ liệu mẫu tách riêng. Chưa xác minh phần cứng Android, chưa đóng gói hay push.
+
+## 045 — Menu điều hướng
+- Gate A — Rà soát trạng thái Git, General Spec, nhánh giao diện chung 044, ghi nhận thanh Truy cập nhanh và sao lưu web/src ngoài dự án.
+- Gate B — Ghi specs/045-sidebar/spec.md. Thay điều hướng dưới bằng thanh bên, giữ thao tác buổi tập và trợ lý.
+- Gate C — Bỏ thanh dưới, thêm sidebar responsive, xử lý Escape, tiêu điểm và đổi kích thước.
+- Gate D — Kiểm thử Tauri giả lập đạt. Playwright 23/24, một ca chờ đăng ký quá hạn, kiểm tra lại sau khi cập nhật phạm vi.
+- Gate A/B mở rộng — Người dùng yêu cầu gom hoạt động vào burger. Đã sao lưu src, cập nhật spec 045 cho thao tác ngày, tài khoản, thiết bị và quản trị.
+- Gate C mở rộng — 2026-12-29. WorkspaceChrome, WorkoutWorkspace, AccountBar, AccountMenu, SyncApp, AccountApp, Admin và useDrawer dùng chung cơ chế mở, đóng và thu gọn. Các lệnh tài khoản đi theo quyền hiện tại. Giữ nút bắt đầu, tiếp tục và thao tác trực tiếp trong buổi tập. Xác nhận trước khi đặt ngày nghỉ.
+- Gate D mở rộng — tsc -b, vite build, Jest 231/231, Playwright Edge 24/24 khi chạy tuần tự. Sửa chọn nhầm lệnh tài khoản trong kiểm thử 10 trang và mở menu trước khi tải lại trong test-offline.mjs. Đồng bộ và test-android-ui.mjs mô phỏng Tauri đạt. ESLint còn 3 cảnh báo cũ trong SyncApp, Vite cảnh báo JS chính 547,02 kB. git diff --check đạt.
+- Gate E — 5180 và 5190 HTTP 200 cùng index-DYQapjqr.js. Kiểm tra 11 kích thước thành viên, 6 kích thước admin bằng dữ liệu mẫu, chuyển tab, tiêu điểm bàn phím, mở gói dịch vụ và hủy đặt ngày nghỉ. Chưa thử trên Android vật lý. Chờ duyệt trước khi push hoặc đóng gói.
+
+## 046 — Ứng dụng dùng web
+- Gate A — Rà soát General Spec, 045, git status và workflows. Nhánh từ cd46bcb, hai build trước thành công. Người dùng duyệt push và build.
+- Gate B — specs/046-web-clients/spec.md. Tài khoản web, không tự xóa hồ sơ máy, lối vào bản đồ cơ trực tiếp.
+- Gate C — ServiceGate, AccountApp và clients/src-tauri dùng dịch vụ do chủ hệ thống cấu hình. Bỏ lệnh snapshot, UI ngoại tuyến và đăng ký cache mới. Tách Bản đồ cơ, lọc kho và kiểm tra đăng nhập dùng chung trong CI. Cấu hình tại docs/saas-clients.md.
+- Gate D — tsc -b, Vite, 231/231 Jest, ESLint không lỗi hay cảnh báo. test-online.mjs đạt với PostgreSQL và cầu nối giả lập. test-android-ui.mjs đạt trên 360, 390, 412 px, gồm chọn vùng cơ và chuyển sang kho. Gói JS chính 537,71 kB có cảnh báo Vite.
+- Gate E — Đưa bản 2.7.0 lên nhánh feature theo yêu cầu, xác minh tệp phát hành trên GitHub Actions. Chưa có biến máy chủ ở repo, chủ dịch vụ cấu hình theo docs/saas-clients.md.

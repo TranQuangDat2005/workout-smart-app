@@ -13,12 +13,13 @@ async function onboard(page: Page, name: string) {
   await page.getByLabel('Mức vận động').selectOption('moderate');
   await page.getByLabel('Mục tiêu chính').selectOption('weight_loss');
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
-  await expect(page.getByRole('heading', { name: 'Tổng quan hôm nay', exact: true })).toBeVisible();
+  await expect(page.locator('.today-hero').filter({hasText:'Buổi tập hôm nay'})).toBeVisible();
   await expect(page.getByText(name, { exact: true })).toBeAttached();
 }
 
 async function addExercise(page: Page, name = 'Chống đẩy') {
   await page.getByRole('button', { name: 'Kho bài tập' }).click();
+  await page.getByText('Tạo bài tập tùy chỉnh',{exact:true}).click();
   await page.getByLabel('Tên bài tập').fill(name);
   await page.getByRole('textbox', { name: 'Nhóm cơ', exact: true }).fill('Ngực');
   await page.getByRole('textbox', { name: 'Dụng cụ', exact: true }).fill('Cơ thể');
@@ -36,7 +37,7 @@ test('new users can leave empty history and cancel profile edits', async ({page}
   await page.getByRole('button',{name:'Lịch sử',exact:true}).click();
   await expect(page.getByText('Chưa có buổi tập hoàn tất.')).toBeVisible();
   await page.getByRole('button',{name:'Về Hôm nay'}).click();
-  await expect(page.getByRole('button',{name:'Lên lịch tập'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Thêm bài tập'})).toBeVisible();
   await page.getByRole('button',{name:'Sửa hồ sơ'}).click();
   await page.getByLabel('Tên hiển thị').fill('Bản nháp');
   await page.getByRole('button',{name:'Hủy',exact:true}).click();
@@ -63,7 +64,7 @@ test('campaign reports invalid names and supports queueing and cancellation',asy
   const queue = page.getByRole('button',{name:'Thêm vào hàng đợi'});
   await name.fill('   ');
   await queue.click();
-  await expect(page.getByRole('alert')).toContainText('Campaign cần tên');
+  await expect(page.getByRole('alert')).toContainText('Tên chiến dịch không được để trống.');
   await name.fill('Kế hoạch sức bền');
   await page.getByLabel('Ngày bắt đầu Campaign').fill('2099-01-01');
   await queue.click();
@@ -111,8 +112,8 @@ test('workout result is snapshotted in history and survives reload', async ({ pa
   await exercise.getByLabel('Số lần thực tế').fill('10');
   await exercise.getByLabel('Tạ (kg)').fill('20');
   await exercise.getByText('Độ khó, mức đau và kiểu hiệp').click();
-  await exercise.getByRole('spinbutton', { name: 'RPE' }).fill('8');
-  await exercise.getByRole('spinbutton', { name: 'RIR' }).fill('2');
+  await exercise.getByLabel('RPE',{exact:true}).fill('8');
+  await exercise.getByLabel('RIR',{exact:true}).fill('2');
   await exercise.getByLabel('Mức đau').fill('0');
   await exercise.getByRole('button', { name: 'Hoàn thành hiệp 1' }).click();
   await expect(exercise.getByText(/Hiệp 1: 10 lần · 20 kg/)).toBeVisible();
@@ -198,14 +199,14 @@ test('weekly CSV sample previews both targets and appends them after confirmatio
   await page.getByRole('button',{name:'Nhập 2 bài tập'}).click();
   await expect(page.getByRole('status')).toContainText('Đã nhập 2 bài tập vào lịch tuần.');
   await expect(card.getByLabel('Hiệp Chống đẩy')).toHaveValue('3');
-  await expect(card.getByLabel('Target Chống đẩy')).toHaveValue('12');
+  await expect(card.getByLabel('Target Chống đẩy',{exact:true})).toHaveValue('12');
   await expect(card.getByLabel('Nghỉ Chống đẩy')).toHaveValue('60');
   await page.setViewportSize({width:1280,height:900});
   await page.reload();
   await page.getByRole('button',{name:'Lịch tập',exact:true}).click();
   await page.getByRole('button',{name:/^Thứ tư/}).click();
   await expect(card.getByLabel('Hiệp Plank')).toHaveValue('3');
-  await expect(card.getByLabel('Target Plank')).toHaveValue('45');
+  await expect(card.getByLabel('Target Plank',{exact:true})).toHaveValue('45');
   await expect(card.getByLabel('Nghỉ Plank')).toHaveValue('30');
 });
 
@@ -261,7 +262,7 @@ test('thực phẩm trong ngày và tồn kho được lưu sau khi tải lại'
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('button', { name: 'Kho thực phẩm', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Cơm trắng' })).toBeVisible();
-  await expect(page.getByText('900 g')).toBeVisible();
+  await expect(page.getByText('900 g',{exact:true})).toBeVisible();
   await page.getByRole('button', { name: 'Thống kê', exact: true }).click();
   await expect(page.getByRole('list', { name: 'Dinh dưỡng theo ngày' })).toContainText('130 kcal');
   await expect(page.getByText('Buổi đã hoàn thành')).toHaveCount(0);
@@ -309,7 +310,8 @@ test('offline assistant confirms preview and browser settings keep native bounda
 test('assistant panel becomes a closable overlay on a narrow viewport', async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 900 });
   await onboard(page, 'E2E Panel');
-  await page.getByRole('button', { name: 'Mở AI' }).click();
+  await page.getByRole('button',{name:'Mở điều hướng'}).click();
+  await page.getByRole('button', { name: 'Trợ lý AI' }).click();
   const panel = page.getByRole('complementary', { name: 'Trợ lý AI' });
   await expect(panel).toBeVisible();
   await expect(panel).toHaveCSS('position', 'fixed');
@@ -346,7 +348,7 @@ for (const width of [390,1280]) test(`AI providers can be selected from settings
   await page.getByRole('navigation',{name:'Điều hướng chính'}).getByRole('button',{name:'Cài đặt'}).click();
   const list = page.getByRole('list',{name:'Trạng thái nhà cung cấp'});
   await expect(list.getByRole('listitem').filter({hasText:'Google Gemini'})).toContainText('Đã cấp khóa');
-  await expect(list.getByRole('listitem').filter({hasText:'OpenAI'})).toContainText('Chưa cấp khóa');
+  await expect(list.getByRole('listitem').filter({has:page.getByText('OpenAI',{exact:true})})).toContainText('Chưa cấp khóa');
   await page.screenshot({path:testInfo.outputPath('ai-settings.png'),animations:'disabled'});
   await page.getByRole('button',{name:'Mở Trợ lý AI',exact:true}).click();
   const mode = page.getByLabel('Chế độ trả lời');

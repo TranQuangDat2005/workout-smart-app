@@ -1155,3 +1155,32 @@
 .week-shortcut svg {
   width: 18px;
 }
+
+/* Keep controls reachable on touch devices and in keyboard-only sessions. */
+.assistant-panel .assistant-panel-header h2{min-width:0}
+.assistant-panel .assistant-panel-header h2 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(.web-account,.premium-shell,.profile-page,.account-entry) :is(button,a,summary,select,input,textarea):focus-visible {
+ outline: 2px solid #65e8be;
+ outline-offset: 3px;
+}
+.premium-shell .chat-input textarea:focus-visible {outline:none}
+.premium-shell .model-pill:focus-within{outline:2px solid #65e8be;outline-offset:2px}
+:is(.web-account,.premium-shell,.profile-page,.account-entry) button{touch-action:manipulation}
+:is(.account-entry,.profile-page,.premium-shell) input::placeholder{color:#95a8a3}
+@media(pointer:coarse),(max-width:680px){
+ .web-account:not(.sync-bar):has(+ .profile-page) button,
+ .web-account:not(.sync-bar) button,.premium-shell .chat-tools :is(button,.model-pill),.premium-shell .assistant-panel-tools button,
+ .premium-shell form button,.account-entry.local-page .password-entry button {min-height:44px;min-width:44px}
+ .premium-shell :is(form input:not([type=checkbox],[type=radio]),textarea,form select),
+ .profile-page input,.profile-page select,.account-entry input{font-size:16px}
+ .web-account:not(.sync-bar) {gap:8px}
+ .premium-shell .chat-footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:reduce){
+ :is(.saas,.ws-shop,.premium-shell,.web-account,.account-entry,.profile-page) *,
+ :is(.saas,.ws-shop,.premium-shell,.web-account,.account-entry,.profile-page) *::before,
+ :is(.saas,.ws-shop,.premium-shell,.web-account,.account-entry,.profile-page) *::after{
+  animation-duration:0.01ms!important;animation-iteration-count:1!important;
+  transition-duration:0.01ms!important;scroll-behavior:auto!important
+ }
+}

@@ -1,0 +1,362 @@
+.saas {
+  --s-line: #d7e0ed;
+  --s-mint: #1d4ed8;
+  --s-dim: #475569;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 95% 0%, #e1edff 0, transparent 42%), #f5f8fd;
+  color-scheme: light;
+}
+.saas aside {
+  --s-line: #35445c;
+  --s-dim: #c4d0e2;
+  --s-mint: #7feccd;
+  background: #101d34;
+  color: white;
+  overflow-y: auto;
+}
+.saas aside button {
+  color: #d2deee;
+}
+.saas aside button[aria-current='page'],
+.saas aside button:hover {
+  background: #243e5e;
+  border-color: transparent;
+  color: #99f6e4;
+}
+.saas aside > small {
+  color: #abbbd1;
+}
+.saas-brand i {
+  background: #1b4552;
+}
+.saas button {
+  min-height: 44px;
+}
+.saas header small,
+.saas article > span,
+.saas-row span,
+.saas label {
+  color: #475569;
+}
+.saas header small {
+  font-weight: 760;
+  color: #2453af;
+}
+.saas article {
+  background: #ffffffed;
+  box-shadow: 0 3px 14px #172b5107;
+}
+.saas .saas-live,
+.saas .chosen {
+  background: linear-gradient(115deg, #ecf4ff, #effaf8);
+  border-color: #9dbce9;
+}
+.saas main button {
+  background: #fff;
+  color: #273856;
+  border-color: #bccbe0;
+  font-weight: 620;
+}
+.saas main button:hover {
+  background: #eef5ff;
+  border-color: #7896c7;
+}
+.saas main button.accent {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: white;
+}
+.saas main button.accent:hover {
+  background: #1e40af;
+}
+.saas main :is(input, select, textarea) {
+  color: #14213b;
+  border: 1px solid #90a4bd;
+  background: #fff;
+  min-height: 44px;
+  border-radius: 10px;
+}
+.saas main :is(input, textarea)::placeholder {
+  color: #61738a;
+}
+.saas main input[type='checkbox'] {
+  min-height: 18px;
+}
+.saas main .saas-check {
+  cursor: pointer;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.saas main input[type='file'] {
+  max-width: 100%;
+}
+.saas main .warn,
+.saas main [role='alert'] {
+  color: #a22e20;
+  background: #fff0ee;
+  border-color: #ebc4be;
+}
+.saas .saas-ok,
+.saas-row i {
+  background: #dcfaee;
+  color: #065b45;
+}
+.saas main [aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+.saas-chart i {
+  background: #699be7;
+}
+.saas-chart div:last-child i {
+  background: #1d4ed8;
+}
+.saas .ws-badge {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: #e8eef6;
+  color: #475569;
+}
+.saas .ws-badge[data-on='true'] {
+  color: #076246;
+  background: #d6f6e8;
+}
+.saas .ws-tools {
+  margin-bottom: 20px;
+}
+.ws-panel {
+  max-width: 760px;
+}
+.ws-columns,
+.ws-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.ws-columns {
+  grid-template-columns: minmax(0, 1.4fr) minmax(310px, 1fr);
+}
+.ws-columns article > p {
+  margin: 10px 0 20px;
+}
+.saas .ws-columns input[type='search'] {
+  max-width: none;
+  margin-bottom: 12px;
+}
+.saas main fieldset,
+.saas main form details {
+  border: 1px solid var(--s-line);
+  padding: 12px 16px;
+  border-radius: 12px;
+  min-width: 0;
+  margin: 0;
+}
+.saas main legend {
+  font-weight: 670;
+}
+.saas main details label {
+  margin: 12px 0;
+}
+.saas main code {
+  display: block;
+  word-break: break-all;
+  font-size: 13px;
+  color: #173f91;
+  padding: 10px;
+  background: #eff6ff;
+  border-radius: 8px;
+  margin: 8px 0;
+  white-space: normal;
+}
+.ws-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  border-top: 1px solid var(--s-line);
+  padding: 12px 0 0;
+  margin-top: 16px;
+}
+.ws-options strong {
+  width: 100%;
+}
+.ws-options strong small {
+  display: inline;
+}
+.ws-item > div {
+  flex-basis: 185px;
+}
+.ws-empty {
+  padding: 36px 14px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  color: #475569;
+}
+.ws-empty svg {
+  width: 30px;
+  height: 30px;
+}
+.saas .ws-grant {
+  border-top: 1px dashed var(--s-line);
+}
+.saas form > * {
+  min-width: 0;
+}
+.saas .saas-stats b {
+  font-size: clamp(21px, 2.2vw, 30px);
+}
+@media (max-width: 1120px) {
+  .ws-columns {
+    grid-template-columns: 1fr;
+  }
+  .ws-columns:has(form input[name='minutes']) article:nth-child(2) {
+    order: -1;
+  }
+}
+@media (max-width: 560px) {
+  .ws-pair {
+    grid-template-columns: 1fr;
+  }
+
+  .saas main {
+    padding: 18px 14px calc(36px + env(safe-area-inset-bottom));
+  }
+  .saas h1 {
+    font-size: 24px;
+  }
+  .saas main header {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .saas header button {
+    flex-shrink: 0;
+    padding-inline: 10px;
+  }
+  .saas main input:not([type='checkbox']),
+  .saas main textarea,
+  .saas main select {
+    font-size: 16px;
+  }
+
+  .saas .saas-stats article {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .saas .saas-stats article b {
+    margin: 4px 0;
+  }
+  .saas .ws-item > div {
+    flex-basis: 100%;
+  }
+}
+
+.saas main :is(h1, h2, h3, h4, legend, summary) {
+  color: #16253d;
+}
+.saas .saas-chart {
+  background: repeating-linear-gradient(to bottom, #d7e0ed 0, transparent 1px, transparent 38px);
+}
+.saas aside :focus-visible {
+  outline-color: #99f6e4;
+}
+.saas .ws-lookup {
+  margin: 18px 0;
+  border-block: 1px solid var(--line);
+}
+.saas main .ws-lookup summary {
+  color: var(--accent);
+}
+.ws-lookup section,
+.ws-lookup form {
+  margin: 10px 0 16px;
+}
+.ws-item strong,
+.ws-options strong {
+  color: var(--ink);
+}
+.ws-tier :is(h2, h3) {
+  font-weight: 720;
+}
+.saas .saas-row strong {
+  color: #17263e;
+}
+.saas main .ws-badge {
+  margin: 0;
+}
+
+.saas main > header {
+  justify-content: flex-start;
+  gap: 14px;
+  flex-wrap: nowrap;
+}
+.saas button.admin-toggle {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0;
+}
+.saas button.admin-toggle svg {
+  width: 24px;
+  height: 24px;
+}
+.saas aside button {
+  min-height: 44px;
+}
+.saas.nav-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+.saas.nav-collapsed > aside {
+  display: none;
+}
+@media (max-width: 980px) {
+  .saas > aside {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 101;
+    width: min(318px, 90vw);
+    padding: calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+    visibility: hidden;
+    transform: translateX(-101%);
+  }
+  .saas > aside.open {
+    visibility: visible;
+    transform: translateX(0);
+  }
+  .saas-brand {
+    margin: 0 0 18px;
+    gap: 8px;
+    font-size: 17px;
+  }
+  .saas-brand button.admin-toggle {
+    margin: 0 0 0 auto;
+  }
+  .saas .admin-shade {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #09132799;
+    backdrop-filter: blur(3px);
+  }
+  body:has(.saas aside.open) {
+    overflow: hidden;
+  }
+  .saas main > header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: #f5f8fd;
+    padding: 6px 0;
+  }
+}
+@media (max-width: 980px) and (prefers-reduced-motion: no-preference) {
+  .saas > aside {
+    transition: transform 0.18s ease;
+  }
+}

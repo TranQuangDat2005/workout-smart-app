@@ -30,23 +30,10 @@ export function reconcile(local: Replica, remote: AccountState, choice?: Choice)
 type Invoke = <T>(name: string, args?: Record<string, unknown>) => Promise<T>;
 const host = window as Window & { __TAURI_INTERNALS__?: { invoke: Invoke }; __TAURI__?: unknown };
 export const bridge = host.__TAURI__ ? undefined : host.__TAURI_INTERNALS__;
-let previous: string | null = null;
 let origin = '';
-export function selectOrigin(value: string) {
-  if (bridge) {
-    const url = new URL(value);
-    if (
-      url.protocol !== 'https:' ||
-      url.username ||
-      url.password ||
-      url.pathname !== '/' ||
-      url.search ||
-      url.hash
-    )
-      throw Error('Nhập địa chỉ HTTPS của máy chủ, ví dụ https://fit.example.com');
-    origin = url.origin;
-  } else origin = location.origin;
-  return origin;
+export async function connectService() {
+  if (!bridge) return;
+  origin = await bridge.invoke<string>('service_origin');
 }
 export function serverOrigin() {
   return origin;
@@ -54,56 +41,13 @@ export function serverOrigin() {
 export async function nativeRequest<T>(route: string, body?: unknown) {
   const reply = await bridge!.invoke<{ status: number; data: T & { error?: string } }>(
     'account_request',
-    { origin, route, body: body ?? null },
+    { route, body: body ?? null },
   );
   if (reply.status < 200 || reply.status >= 300)
     throw Object.assign(Error(reply.data.error ?? 'Máy chủ từ chối yêu cầu.'), {
       status: reply.status,
     });
   return reply.data;
-}
-
-// Each write checks the snapshot read by this window, including across browser tabs.
-async function browserStore(next?: string | null): Promise<string | null> {
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('workoutsmart-offline', 1);
-    req.onupgradeneeded = () => req.result.createObjectStore('snapshot');
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-  try {
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction('snapshot', next === undefined ? 'readonly' : 'readwrite');
-      const store = tx.objectStore('snapshot');
-      const read = store.get('current');
-      tx.oncomplete = () => resolve(read.result ?? null);
-      tx.onabort = () => reject(tx.error ?? Error('Dữ liệu đã đổi ở tab khác. Hãy tải lại.'));
-      read.onsuccess = () => {
-        if (next === undefined) return;
-        if ((read.result ?? null) !== previous) {
-          tx.abort();
-          return;
-        }
-        if (next === null) store.delete('current');
-        else store.put(next, 'current');
-      };
-    });
-  } finally {
-    db.close();
-  }
-}
-export async function restore(): Promise<Replica | null> {
-  previous = bridge ? await bridge.invoke<string | null>('load_snapshot') : await browserStore();
-  if (!previous) return null;
-  const value: Replica = JSON.parse(previous);
-  if (value.origin) selectOrigin(value.origin);
-  return value;
-}
-export async function persist(value: Replica | null) {
-  const body = value ? JSON.stringify(value) : null;
-  if (bridge) await bridge.invoke('save_snapshot', { body, previous });
-  else await browserStore(body);
-  previous = body;
 }
 
 type Remote = {

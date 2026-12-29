@@ -9,6 +9,7 @@ afterEach(()=>{delete (window as Window&{__TAURI__?:unknown}).__TAURI__});
 
 test('creates edits filters and archives a custom exercise',async()=>{
   render(<Harness/>);
+  fireEvent.click(screen.getByText('Tạo bài tập tùy chỉnh'));
   fireEvent.change(screen.getByLabelText('Tên bài tập'),{target:{value:'Hip thrust'}});
   fireEvent.change(screen.getByLabelText('Nhóm cơ',{selector:'input'}),{target:{value:'Mông'}});
   fireEvent.change(screen.getByLabelText('Dụng cụ',{selector:'input'}),{target:{value:'Tạ đòn'}});
@@ -43,6 +44,7 @@ test('new library starts empty and has no legacy seed actions',()=>{
 test('desktop media picker attaches only the managed media id',async()=>{
   const calls:string[]=[];(window as Window&{__TAURI__?:unknown}).__TAURI__={core:{invoke:async(command:string)=>{calls.push(command);return {id:`media-${'a'.repeat(64)}`,mimeType:'image/png',byteSize:10}}}};
   render(<Harness/>);
+  fireEvent.click(screen.getByText('Tạo bài tập tùy chỉnh'));
   fireEvent.change(screen.getByLabelText('Tên bài tập'),{target:{value:'Bài có media'}});
   fireEvent.change(screen.getByLabelText('Nhóm cơ',{selector:'input'}),{target:{value:'Vai'}});
   fireEvent.change(screen.getByLabelText('Dụng cụ',{selector:'input'}),{target:{value:'Dây'}});

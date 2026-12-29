@@ -8,6 +8,7 @@ async function completeOneSet(page: Page) {
   await fillRequiredProfile(page);
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
   await page.getByRole('button', { name: 'Kho bài tập' }).click();
+  await page.getByText('Tạo bài tập tùy chỉnh',{exact:true}).click();
   await page.getByLabel('Tên bài tập').fill('Chống đẩy');
   await page.getByRole('textbox', { name: 'Nhóm cơ', exact: true }).fill('Ngực');
   await page.getByRole('textbox', { name: 'Dụng cụ', exact: true }).fill('Cơ thể');

@@ -1,3 +1,5 @@
+import {retrieve} from './retrieval.mjs';
+import {reserveUsage} from './meter.mjs';
 import {
   createHash,
   randomBytes,
@@ -5,6 +7,7 @@ import {
   createCipheriv,
   createDecipheriv,
 } from "node:crypto";
+import {commerce} from "./commerce.mjs";
 import { transaction } from "./database.mjs";
 import { customProvider } from "./custom-provider.mjs";
 import { createManagedAssistant } from "./assistant.mjs";
@@ -66,13 +69,18 @@ function unseal(secret, s) {
   }
 }
 
-export function saasApi(db, { keys = {}, masterKey = "", transport } = {}) {
+export function saasApi(db, { keys = {}, masterKey = "", transport, paymentTransport } = {}) {
   const secret = /^[a-f0-9]{64}$/i.test(masterKey)
     ? Buffer.from(masterKey, "hex")
     : null;
   const configured = (s) =>
     Boolean(s.sealed ? secret : !s.endpoint && keys[s.id]?.trim());
   const available = (s) => s.enabled && configured(s);
+  const business=commerce(db,{
+   lock,available,send:paymentTransport,
+   encode:(id,key)=>{check(secret,'Chưa cấu hình khóa chủ.');return seal(secret,id,key)},
+   decode:s=>unseal(secret,s)
+  });
   async function config(client) {
     const result = await client.query(
       "SELECT p.*, (SELECT json_agg(s ORDER BY id) FROM ai_service s) AS services FROM ai_policy p",
@@ -100,7 +108,7 @@ export function saasApi(db, { keys = {}, masterKey = "", transport } = {}) {
     });
   }
   async function status(user) {
-    const { live, policy } = await config(db);
+    const {limit,targets,brand,monthly,usedMonth,member}=await business.access(db,user.id,await config(db));
     const used =
       (
         await db.query(
@@ -111,39 +119,25 @@ export function saasApi(db, { keys = {}, masterKey = "", transport } = {}) {
     return {
       managed: true,
       used,
-      limit: user.daily_limit ?? policy.per_member,
-      providers: live
-        ? [
-            {
-              id: hostedId(live, policy),
-              name:
-                live.name +
-                (live.endpoint ? " · " + new URL(live.endpoint).hostname : ""),
-              model: policy.model,
-              configured: true,
-            },
-          ]
-        : [],
+      brand,limit,monthly,usedMonth,plan:member.name,
+      providers:targets.map(({provider:s,model})=>({
+        id:hostedId(s,{model}),name:brand+' · '+s.name+(s.endpoint?' · '+new URL(s.endpoint).hostname:''),model,configured:true
+      })),
     };
   }
   const assistant = createManagedAssistant(
     transport,
-    async (owner, providerId) =>
+    async (owner, providerId, question, basePrompt) =>
       transaction(db, async (c) => {
         await lock(c);
-        const { live, policy } = await config(c);
-        if (!live) fail(503, "Dịch vụ AI chưa sẵn sàng.");
-        if (providerId !== hostedId(live, policy))
-          fail(
-            409,
-            "Cấu hình AI đã thay đổi. Hãy tải lại trang trước khi gửi.",
-          );
-        const user = (
-          await c.query("SELECT locked,daily_limit FROM account WHERE id=$1", [
-            owner,
-          ])
-        ).rows[0];
-        if (!user || user.locked) fail(401, "Phiên không còn hiệu lực.");
+        const cfg=await config(c);
+        const {policy}=cfg;
+        const {limit,targets,monthly,usedMonth,context,member}=await business.access(c,owner,cfg,question);
+        if(!targets.length)fail(503,"Dịch vụ AI chưa sẵn sàng.");
+        const picked=targets.find(t=>hostedId(t.provider,t)===providerId);
+        if(!picked)fail(409,"Cấu hình AI đã thay đổi. Hãy tải lại trang trước khi gửi.");
+        const {provider:live,model}=picked;
+        if(monthly!==null&&usedMonth>=monthly)fail(429,'Đã hết lượt AI tháng này.');
         const today = day();
         const { total, used } = (
           await c.query(
@@ -151,13 +145,15 @@ export function saasApi(db, { keys = {}, masterKey = "", transport } = {}) {
             [owner, today],
           )
         ).rows[0];
-        if (used >= (user.daily_limit ?? policy.per_member))
+        if (used >= limit)
           fail(
             429,
             "Bạn đã hết lượt AI hôm nay. Hạn mức được đặt lại lúc 00:00 UTC.",
           );
         if (total >= policy.per_day)
           fail(429, "Dịch vụ đã hết lượt AI hôm nay.");
+        const outputLimit=member.output_tokens;
+        const settle=await reserveUsage(c,db,member,owner,basePrompt+context+question,outputLimit);
         const key = live.sealed ? unseal(secret, live) : keys[live.id].trim();
         await c.query(
           "INSERT INTO assistant_usage(day,owner,count) VALUES($1,$2,1) ON CONFLICT(day,owner) DO UPDATE SET count=assistant_usage.count+1",
@@ -166,7 +162,7 @@ export function saasApi(db, { keys = {}, masterKey = "", transport } = {}) {
         return {
           id: live.endpoint ? "custom" : live.id,
           key,
-          model: policy.model,
+          model,context,outputLimit,settle,
           url: live.endpoint,
         };
       }),
@@ -180,7 +176,7 @@ export function saasApi(db, { keys = {}, masterKey = "", transport } = {}) {
     check(Number.isSafeInteger(offset) && offset >= 0 && offset < 10000000);
     const today = day();
     const { rows: members } = await db.query(
-      `SELECT a.id,a.email,a.is_admin,a.locked,a.daily_limit,a.joined_at,COALESCE(u.count,0) AS used
+      `SELECT a.id,a.email,a.is_admin,a.locked,a.daily_limit,a.joined_at,a.plan_until,CASE WHEN a.plan_until>now() THEN a.plan_id ELSE 'free' END AS plan_id,COALESCE(u.count,0) AS used
     FROM account a LEFT JOIN assistant_usage u ON u.owner=a.id AND u.day=$1
     WHERE position(lower($2) in lower(a.email))>0 ORDER BY a.id DESC LIMIT 21 OFFSET $3`,
       [today, search, offset],
@@ -203,6 +199,7 @@ export function saasApi(db, { keys = {}, masterKey = "", transport } = {}) {
       history,
       members: members.slice(0, 20),
       hasMore: members.length > 20,
+      ...await business.report(db),
       canStoreKey: !!secret,
       services: services.map(({ sealed, ...s }) => ({
         ...s,
@@ -227,6 +224,10 @@ export function saasApi(db, { keys = {}, masterKey = "", transport } = {}) {
   async function update(user, data) {
     if (data.action === "test") return testService(user, data);
     requireAdmin(user);
+    if(data.action==='retrieve'){
+      check(typeof data.question==='string'&&data.question.trim()&&data.question.length<=500);
+      return retrieve((await db.query('SELECT title,content FROM ws_article WHERE enabled ORDER BY updated_at DESC')).rows,data.question);
+    }
     if (data.email !== user.email) fail(409, "Phiên quản trị đã thay đổi.");
     await transaction(db, async (c) => {
       await lock(c);
@@ -301,7 +302,7 @@ export function saasApi(db, { keys = {}, masterKey = "", transport } = {}) {
               /^[A-Za-z0-9][A-Za-z0-9_.:/@+-]{0,149}$/.test(model),
             "Mã model không hợp lệ.",
           );
-          if (!builtIn) customProvider({ url: endpoint, model });
+          if (!builtIn) customProvider({ url: endpoint, model },true);
           if (id === "gemini")
             check(/^[A-Za-z0-9_.-]+$/.test(model), "Mã Gemini không hợp lệ.");
         }
@@ -344,12 +345,17 @@ export function saasApi(db, { keys = {}, masterKey = "", transport } = {}) {
           (!active || !data.models.includes(policy.model))
         )
           await c.query("UPDATE ai_policy SET service=NULL,model=NULL");
-      } else fail(400, "Thao tác không hợp lệ.");
+      } else await business.admin(c,data,user,services);
+      if(data.action==='delete'||data.action==='service'){
+       const invalid=await c.query(`SELECT p.name FROM ws_plan p CROSS JOIN LATERAL jsonb_array_elements(p.routes) r
+        WHERE NOT EXISTS (SELECT 1 FROM ai_service s WHERE s.id=r->>'service' AND (r->>'model')=ANY(s.models)) LIMIT 1`);
+       if(invalid.rowCount)fail(409,'Gỡ model khỏi gói '+invalid.rows[0].name+' trước khi xóa.');
+      }
       await c.query("UPDATE ai_policy SET revision=revision+1");
     });
     return { ok: true };
   }
-  return { initialize, status, ask: assistant.ask, dashboard, update };
+  return { initialize, status, ask: assistant.ask, dashboard, update, catalog:business.catalog,buy:business.buy,webhook:business.webhook };
 }
 
 export function starterDocuments() {

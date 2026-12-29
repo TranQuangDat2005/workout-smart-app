@@ -26,7 +26,7 @@ for (const subnet of [
 export function publicAddress(ip) {
   return isIP(ip) === 4 && !blocked.check(ip);
 }
-export function customProvider(config) {
+export function customProvider(config,managed=false) {
   const invalid = () => {
     throw Object.assign(
       Error(
@@ -56,7 +56,7 @@ export function customProvider(config) {
     url.search ||
     url.hash ||
     !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname) ||
-    !/^[/a-zA-Z0-9._~-]*\/chat\/completions$/.test(url.pathname)
+    (!/^[/a-zA-Z0-9._~-]+$/.test(url.pathname) || (!managed && !url.pathname.endsWith('/chat/completions')))
   )
     invalid();
   return {

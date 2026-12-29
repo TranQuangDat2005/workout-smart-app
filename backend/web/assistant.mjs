@@ -15,14 +15,15 @@ const providers = [
 ];
 
 function providerRequest(provider, key, question) {
-  const limit=question.startsWith('WS1\n')?4096:outputLimit;
+  const limit=provider.outputLimit??(question.startsWith('WS1\n')?4096:outputLimit);
+  const guidance=provider.context?instructions+'\n'+provider.context:instructions;
   const options={...provider.options};
   if('max_completion_tokens' in options)options.max_completion_tokens=limit;
   if('max_tokens' in options)options.max_tokens=limit;
   if (provider.id === 'gemini') return {
     headers: {'x-goog-api-key':key},
     body: {
-      systemInstruction:{parts:[{text:instructions}]},
+      systemInstruction:{parts:[{text:guidance}]},
       contents:[{role:'user',parts:[{text:question}]}],
       generationConfig:{maxOutputTokens:limit,...(provider.model.startsWith('gemini-3')?{thinkingConfig:{thinkingLevel:'minimal'}}:{})},
     },
@@ -32,7 +33,7 @@ function providerRequest(provider, key, question) {
     body: {
       model:provider.model,
       ...options,
-      messages:[{role:'system',content:instructions},{role:'user',content:question}],
+      messages:[{role:'system',content:guidance},{role:'user',content:question}],
     },
   };
 }
@@ -94,10 +95,15 @@ function createProviderClient(keys, transport, reserve, authorize) {
     if (active >= 3) fail(429,'Trợ lý đang bận. Vui lòng thử lại.');
     active += 1;
     try {
+      let settle;
       if (authorize) {
-        const target=await authorize(owner,providerId);
+        const target=await authorize(owner,providerId,question,instructions);
+        settle=target.settle;
         key=target.key;
-        provider=target.id==='custom'?customProvider(target):{...available.get(target.id),model:target.model};
+        provider=target.id==='custom'?customProvider(target,true):{...available.get(target.id),model:target.model};
+        provider.context=target.context;
+        provider.outputLimit=target.outputLimit;
+        if(provider.id==='custom')provider.options={max_tokens:target.outputLimit};
         if(provider.id==='gemini') provider.url=provider.url.replace(/models\/[^:]+:/,'models/'+target.model+':');
         if(provider.id==='openai' && provider.model!=='gpt-5-mini')provider.options={max_completion_tokens:outputLimit,store:false};
         if(provider.id==='groq' && provider.model!=='openai/gpt-oss-20b')provider.options={max_completion_tokens:outputLimit};
@@ -115,6 +121,7 @@ function createProviderClient(keys, transport, reserve, authorize) {
       if (response.status === 401 || response.status === 403) fail(502,`${provider.name} từ chối khóa API. Hãy kiểm tra khóa rồi thử lại.`);
       if (!response.ok) fail(502,`${provider.name} chưa trả lời được. Hãy thử lại hoặc đổi chế độ.`);
       const output = await response.json();
+      await settle?.(output?.usage?.total_tokens??output?.usageMetadata?.totalTokenCount);
       const text = providerText(provider,output);
       if (typeof text !== 'string' || !text.trim()) fail(502,`${provider.name} chưa trả về văn bản. Hãy thử lại hoặc đổi chế độ.`);
       if (authorize && text.includes(key)) fail(502,'Phản hồi AI không hợp lệ.');

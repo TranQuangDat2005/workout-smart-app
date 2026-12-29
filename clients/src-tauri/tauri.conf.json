@@ -1,6 +1,6 @@
 {
-  "productName": "WorkoutSmart Sync",
-  "version": "2.6.0",
+  "productName": "WorkoutSmart",
+  "version": "2.7.0",
   "identifier": "com.workoutsmart.sync",
   "build": {
     "frontendDist": "../../web/dist"
@@ -8,7 +8,7 @@
   "app": {
     "windows": [
       {
-        "title": "WorkoutSmart Sync",
+        "title": "WorkoutSmart",
         "width": 1200,
         "height": 800,
         "minWidth": 340,

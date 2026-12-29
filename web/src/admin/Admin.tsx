@@ -1,3 +1,4 @@
+import useDrawer from '../components/useDrawer';
 import ValidatedForm from '../components/ValidatedForm';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { request } from '../account/storage';
@@ -5,12 +6,20 @@ import Icon from '../components/MaterialIcon';
 import Providers from './Providers';
 import type { Member, Report, Save } from './types';
 import './admin.css';
+import Plans, { Grant } from './Plans';
+import Knowledge from './Knowledge';
+import Payments from './Payments';
+import './commerce.css';
+import './studio.css';
 
 const pages = [
   ['Tổng quan', 'bar_chart'],
   ['Thành viên', 'person'],
   ['Dịch vụ AI', 'auto_awesome'],
   ['Hạn mức', 'settings'],
+  ['Gói dịch vụ', 'inventory_2'],
+  ['Kho kiến thức', 'fact_check'],
+  ['Thanh toán', 'shopping_bag'],
 ] as const;
 export default function Admin({
   email,
@@ -21,6 +30,8 @@ export default function Admin({
   logout: () => void;
   error: string;
 }) {
+  const { menuOpen, collapsed, wide, trigger, sidebarRef, dismiss } =
+    useDrawer('(min-width: 981px)');
   const [tab, tabTo] = useState(0),
     [data, set] = useState<Report>(),
     [error, fail] = useState(''),
@@ -60,7 +71,13 @@ export default function Admin({
     window.scrollTo(0, 0);
   }
   const save: Save = async (value) => {
-    if(value.action==='limits' && value.per_day===0 && data?.policy.per_day!==0 && !confirm('Tắt AI cho toàn bộ dịch vụ, kể cả tài khoản có hạn mức riêng?'))return false;
+    if (
+      value.action === 'limits' &&
+      value.per_day === 0 &&
+      data?.policy.per_day !== 0 &&
+      !confirm('Tắt AI cho toàn bộ dịch vụ, kể cả tài khoản có hạn mức riêng?')
+    )
+      return false;
     if (busy) return false;
     wait(true);
     fail('');
@@ -72,7 +89,9 @@ export default function Admin({
       return true;
     } catch (e) {
       fail((e as Error).message);
-      requestAnimationFrame(()=>document.querySelector('.saas-alert')?.scrollIntoView?.({block:'nearest'}));
+      requestAnimationFrame(() =>
+        document.querySelector('.saas-alert')?.scrollIntoView?.({ block: 'nearest' }),
+      );
       return false;
     } finally {
       wait(false);
@@ -81,22 +100,36 @@ export default function Admin({
   const today = data?.history[data.history.length - 1];
   const service = data?.services.find((s) => s.id === data.policy.service);
   return (
-    <div className="saas">
-      <aside>
+    <div className={wide && collapsed ? 'saas nav-collapsed' : 'saas'}>
+      {menuOpen && <div className="admin-shade" aria-hidden="true" onClick={dismiss} />}
+      <aside
+        id="admin-navigation"
+        className={menuOpen ? 'open' : ''}
+        ref={sidebarRef}
+        aria-label="Điều hướng quản trị"
+      >
         <div className="saas-brand">
           <i>
             <Icon name="bolt" />
           </i>
           WorkoutSmart
+          {menuOpen && (
+            <button aria-label="Đóng điều hướng" className="admin-toggle" onClick={dismiss}>
+              <Icon name="close" />
+            </button>
+          )}
         </div>
         <small>QUẢN TRỊ</small>
-        <nav>
+        <nav aria-label="Quản trị">
           {pages.map(([title, icon], i) => (
             <button
               key={i}
               aria-current={tab === i ? 'page' : undefined}
               disabled={busy}
-              onClick={() => open(i)}
+              onClick={() => {
+                if (menuOpen) dismiss();
+                open(i);
+              }}
             >
               <Icon name={icon} />
               {title}
@@ -104,6 +137,17 @@ export default function Admin({
           ))}
         </nav>
         <footer>
+          <button
+            disabled={busy}
+            onClick={() => {
+              if (menuOpen) dismiss();
+              tell('');
+              void refresh();
+            }}
+          >
+            <Icon name="history" />
+            Làm mới
+          </button>
           <button
             onClick={() => {
               location.hash = '';
@@ -119,20 +163,13 @@ export default function Admin({
       </aside>
       <main>
         <header>
+          <button {...trigger} className="admin-toggle" aria-controls="admin-navigation">
+            <Icon name="menu" />
+          </button>
           <div>
             <small>WORKOUTSMART / QUẢN TRỊ</small>
             <h1>{pages[tab][0]}</h1>
           </div>
-          <button
-            disabled={busy}
-            onClick={() => {
-              tell('');
-              void refresh();
-            }}
-          >
-            <Icon name="history" />
-            Làm mới
-          </button>
         </header>
         {error || sessionError ? (
           <p className="saas-alert" role="alert">
@@ -229,7 +266,8 @@ export default function Admin({
                     <input
                       type="search"
                       aria-label="Tìm theo email"
-                      placeholder="Tìm theo email" maxLength={254}
+                      placeholder="Tìm theo email"
+                      maxLength={254}
                       value={query}
                       onChange={(e) => {
                         search(e.target.value);
@@ -241,11 +279,14 @@ export default function Admin({
                 {!data.members.length && <p>Không tìm thấy tài khoản.</p>}
                 {data.members.slice(0, tab === 0 ? 4 : 20).map((m) => (
                   <MemberRow
-                    key={m.id + ':' + m.daily_limit + ':' + m.locked}
+                    plans={data.plans}
+                    key={(m.plan_until ?? '') + m.id + ':' + m.daily_limit + ':' + m.locked}
                     member={m}
                     save={save}
                     busy={busy}
-                    limit={data.policy.per_member}
+                    limit={
+                      data.plans?.find((p) => p.id === m.plan_id)?.daily ?? data.policy.per_member
+                    }
                   />
                 ))}
                 {tab === 1 && (offset > 0 || data.hasMore) && (
@@ -260,6 +301,11 @@ export default function Admin({
                   </div>
                 )}
               </article>
+            )}
+            {tab === 4 && <Plans key={data.policy.revision} data={data} save={save} busy={busy} />}
+            {tab === 5 && <Knowledge data={data} save={save} busy={busy} />}
+            {tab === 6 && (
+              <Payments key={data.policy.revision} data={data} save={save} busy={busy} />
             )}
             {tab === 2 && <Providers report={data} save={save} busy={busy} />}
             {tab === 3 && (
@@ -284,7 +330,9 @@ export default function Admin({
                   <label>
                     Mặc định cho mỗi người
                     <input
-                      type="text" inputMode="numeric" data-decimals="0"
+                      type="text"
+                      inputMode="numeric"
+                      data-decimals="0"
                       required
                       min={0}
                       max={1000000}
@@ -295,7 +343,9 @@ export default function Admin({
                   <label>
                     Tổng lượt toàn dịch vụ
                     <input
-                      type="text" inputMode="numeric" data-decimals="0"
+                      type="text"
+                      inputMode="numeric"
+                      data-decimals="0"
                       required
                       min={0}
                       max={1000000}
@@ -304,8 +354,8 @@ export default function Admin({
                     />
                   </label>
                   <small>
-                    Nhập số nguyên từ 0 đến 1.000.000. Tổng bằng 0 sẽ tắt AI cho tất cả. Hạn mức riêng của từng người có thể chỉnh trong Thành
-                    viên. Tổng lượt luôn được áp dụng.
+                    Nhập số nguyên từ 0 đến 1.000.000. Tổng bằng 0 sẽ tắt AI cho tất cả. Hạn mức
+                    riêng của từng người có thể chỉnh trong Thành viên. Tổng lượt luôn được áp dụng.
                   </small>
                   <button className="accent" disabled={busy}>
                     Lưu hạn mức
@@ -315,28 +365,19 @@ export default function Admin({
             )}
           </>
         )}
-        <div className="saas-mobile">
-          <button
-            onClick={() => {
-              location.hash = '';
-              location.reload();
-            }}
-          >
-            Về ứng dụng
-          </button>
-          <button onClick={logout}>Đăng xuất</button>
-        </div>
       </main>
     </div>
   );
 }
 function MemberRow({
   member: m,
+  plans,
   save,
   busy,
   limit,
 }: {
   member: Member;
+  plans: Report['plans'];
   save: Save;
   busy: boolean;
   limit: number;
@@ -359,6 +400,7 @@ function MemberRow({
           <strong>{m.email}</strong>
           <small>
             {m.is_admin ? 'Quản trị viên' : m.locked ? 'Đã khóa' : 'Thành viên'}
+            {!m.is_admin && plans && ' · ' + plans.find((p) => p.id === m.plan_id)?.name}
             {m.joined_at ? ' · ' + new Date(m.joined_at).toLocaleDateString('vi-VN') : ''}
           </small>
         </div>
@@ -366,11 +408,12 @@ function MemberRow({
           {m.used} / {m.daily_limit ?? limit} lượt{m.daily_limit !== null ? ' · riêng' : ''}
         </span>
         {!m.is_admin && (
-          <button disabled={busy} onClick={() => edit(!editing)}>{editing ? 'Đóng' : 'Quản lý'}</button>
+          <button disabled={busy} onClick={() => edit(!editing)}>
+            {editing ? 'Đóng' : 'Quản lý'}
+          </button>
         )}
       </div>
       {editing && (
-
         <ValidatedForm
           className="saas-inline"
           onSubmit={(e) => {
@@ -382,7 +425,9 @@ function MemberRow({
           <label>
             Hạn mức riêng mỗi ngày
             <input
-              type="text" inputMode="numeric" data-decimals="0"
+              type="text"
+              inputMode="numeric"
+              data-decimals="0"
               min={0}
               max={1000000}
               name="limit"
@@ -392,7 +437,7 @@ function MemberRow({
           </label>
           <button className="accent" disabled={busy}>
             Lưu
-           </button>
+          </button>
           <button
             className={m.locked ? '' : 'warn'}
             type="button"
@@ -407,6 +452,7 @@ function MemberRow({
           <small>Để trống để dùng mặc định. Nhập 0 để tắt AI cho tài khoản này.</small>
         </ValidatedForm>
       )}
+      {editing && plans && <Grant m={m} plans={plans} save={save} busy={busy} />}
     </section>
   );
 }

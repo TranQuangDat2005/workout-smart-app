@@ -1,11 +1,16 @@
-import { isNativePersistence } from '../../desktop/documentStore';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { getAccountEmail } from '../../account/storage';
+import { Wordmark } from '../../account/SyncIdentity';
+import { createPortal } from 'react-dom';
+import useDrawer from '../../components/useDrawer';
+import { AccountMenu } from '../../account/AccountMenu';
+import { ReactNode, useContext, useLayoutEffect, useEffect, useMemo, useState } from 'react';
 import MaterialIcon, { type MaterialIconName } from '../../components/MaterialIcon';
 
 export type WorkspaceView =
   | 'home'
   | 'schedule'
   | 'library'
+  | 'muscles'
   | 'history'
   | 'workout-stats'
   | 'food-reference'
@@ -26,6 +31,7 @@ const groups: Array<{
     items: [
       { view: 'schedule', label: 'Lịch tập', icon: 'calendar_month' },
       { view: 'library', label: 'Kho bài tập', icon: 'fitness_center' },
+      { view: 'muscles', label: 'Bản đồ cơ', icon: 'person' },
       { view: 'history', label: 'Lịch sử', icon: 'history' },
       { view: 'workout-stats', label: 'Thống kê tập', icon: 'trending_up' },
     ],
@@ -49,8 +55,9 @@ const pageMeta: Record<ChromeView, { title: string; description: string }> = {
   },
   schedule: {
     title: 'Kế hoạch luyện tập',
-    description: 'Sắp xếp lịch tuần và các campaign đang chờ.',
+    description: 'Chọn ngày để thay đổi kế hoạch hoặc mở lộ trình bốn tuần.',
   },
+  muscles: { title: 'Bản đồ cơ', description: 'Chọn nhóm cơ để xem bài tập trong kho.' },
   library: { title: 'Kho bài tập', description: 'Tìm, tạo và quản lý bài tập.' },
   history: { title: 'Lịch sử', description: 'Xem lại buổi tập và dữ liệu đã ghi nhận.' },
   'workout-stats': {
@@ -80,6 +87,7 @@ interface Props {
   onViewChange: (view: ChromeView) => void;
   onToggleAssistant: () => void;
   onEditProfile: () => void;
+  dayActions?: ReactNode;
   assistant?: ReactNode;
   workout?: ReactNode;
   children: ReactNode;
@@ -92,13 +100,23 @@ export default function WorkspaceChrome({
   onViewChange,
   onToggleAssistant,
   onEditProfile,
+  dayActions,
   assistant,
   workout,
   children,
 }: Props) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const sidebarRef = useRef<HTMLElement>(null);
+  const { menuOpen, wide, collapsed, dismiss, sidebarRef, trigger } =
+    useDrawer('(min-width: 900px)');
+  const account = useContext(AccountMenu);
+  const register = account?.register;
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const inWorkout = !!workout;
+  useLayoutEffect(() => {
+    if (inWorkout || !register) return;
+    setSlot(document.getElementById('workspace-menu-slot'));
+    register(true);
+    return () => register(false);
+  }, [register, inWorkout]);
   const initials = useMemo(
     () =>
       profileName
@@ -112,158 +130,161 @@ export default function WorkspaceChrome({
   const meta = pageMeta[view];
 
   useEffect(() => {
-    if (!menuOpen) return;
-    const sidebar = sidebarRef.current;
-    const focusable = Array.from(
-      sidebar?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      ) ?? [],
-    );
-    focusable[0]?.focus();
-    const contain = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-        menuButtonRef.current?.focus();
-        return;
-      }
-      if (event.key !== 'Tab' || !focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener('keydown', contain);
-    return () => window.removeEventListener('keydown', contain);
-  }, [menuOpen]);
-
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    document.querySelector('.premium-content')?.scrollTo?.(0, 0);
+  }, [view, inWorkout]);
   const select = (next: ChromeView) => {
+    if (menuOpen) dismiss();
     onViewChange(next);
-    setMenuOpen(false);
-    if (menuOpen) menuButtonRef.current?.focus();
   };
-
   const shellClass = workout
     ? 'workout-assistant-shell' + (assistantOpen ? ' chat-open' : '')
-    : 'premium-shell' + (assistantOpen ? ' assistant-open' : '');
+    : 'premium-shell' +
+      (assistantOpen ? ' assistant-open' : '') +
+      (wide && collapsed ? ' sidebar-collapsed' : '');
+  const menuButton = (
+    <button
+      {...trigger}
+      type="button"
+      className="icon-button workspace-menu"
+      aria-controls="workspace-navigation"
+    >
+      <MaterialIcon name="menu" />
+    </button>
+  );
   return (
-    <div className={shellClass}>
-      {workout ?? (
-        <>
-          <aside
-            ref={sidebarRef}
-            id="workspace-navigation"
-            className={`premium-sidebar ${menuOpen ? 'open' : ''}`}
-            aria-label="Điều hướng chính"
-          >
-            <div className="brand-lockup">
-              <span className="brand-mark">
-                <MaterialIcon name="bolt" />
-              </span>
-              <span>
-                <strong>WorkoutSmart</strong>
-              </span>
-            </div>
-            <nav className="premium-nav" aria-label="Điều hướng chính">
-              {groups.map((group) => (
-                <section className="nav-group" aria-label={group.label} key={group.label}>
-                  <p>{group.label}</p>
-                  {group.items.map((item) => (
-                    <button
-                      type="button"
-                      key={item.view}
-                      className={`nav-item ${view === item.view ? 'active' : ''}`}
-                      aria-current={view === item.view ? 'page' : undefined}
-                      onClick={() => select(item.view)}
-                    >
-                      <MaterialIcon name={item.icon} />
-                      <span>{item.label}</span>
-                      {view === item.view && <i aria-hidden="true" />}
-                    </button>
-                  ))}
-                </section>
-              ))}
-            </nav>
-            <div className="sidebar-footer">
+    <>
+      {!workout &&
+        (slot ? (
+          createPortal(menuButton, slot)
+        ) : (
+          <header className="workspace-toolbar">
+            {menuButton}
+            <Wordmark />
+          </header>
+        ))}
+      <div className={shellClass} data-view={view}>
+        {workout ?? (
+          <>
+            <aside
+              ref={sidebarRef}
+              id="workspace-navigation"
+              className={`premium-sidebar ${menuOpen ? 'open' : ''}`}
+              aria-label="Điều hướng chính"
+            >
+              <div className="brand-lockup">
+                <Wordmark />
+                {menuOpen && (
+                  <button
+                    className="icon-button sidebar-close"
+                    type="button"
+                    aria-label="Đóng điều hướng"
+                    onClick={dismiss}
+                  >
+                    <MaterialIcon name="close" />
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
-                className={`assistant-launch ${assistantOpen ? 'active' : ''}`}
+                className="assistant-launch"
                 aria-expanded={assistantOpen}
-                onClick={onToggleAssistant}
+                onClick={() => {
+                  if (menuOpen) dismiss();
+                  onToggleAssistant();
+                }}
               >
                 <span className="assistant-icon">
                   <MaterialIcon name="auto_awesome" />
                 </span>
-                <span>
-                  <strong>Trợ lý AI</strong>
-                </span>
+                <strong>Trợ lý AI</strong>
               </button>
-              <button type="button" className="profile-card" onClick={onEditProfile}>
-                <span className="avatar">{initials}</span>
-                <span>
-                  <strong>Sửa hồ sơ</strong>
-                  <small>{profileName}</small>
+              <nav className="premium-nav" aria-label="Điều hướng chính">
+                {groups.map((group) => (
+                  <section className="nav-group" aria-label={group.label} key={group.label}>
+                    <p>{group.label}</p>
+                    {group.items.map((item) => (
+                      <button
+                        type="button"
+                        key={item.view}
+                        data-view={item.view}
+                        className={`nav-item ${view === item.view ? 'active' : ''}`}
+                        aria-current={view === item.view ? 'page' : undefined}
+                        onClick={() => select(item.view)}
+                      >
+                        <MaterialIcon name={item.icon} />
+                        <span>{item.label}</span>
+                        {view === item.view && <i aria-hidden="true" />}
+                      </button>
+                    ))}
+                    {group.items[0].view === 'home' && dayActions && (
+                      <div
+                        className="drawer-commands"
+                        onClick={(e) => {
+                          if (menuOpen && (e.target as Element).closest('button')) dismiss();
+                        }}
+                      >
+                        {dayActions}
+                      </div>
+                    )}
+                  </section>
+                ))}
+              </nav>
+              <div className="sidebar-footer">
+                <button
+                  type="button"
+                  className="profile-card"
+                  onClick={() => {
+                    if (menuOpen) dismiss();
+                    onEditProfile();
+                  }}
+                >
+                  <span className="avatar">{initials}</span>
+                  <span>
+                    <strong>Sửa hồ sơ</strong>
+                    <small>{profileName}</small>
+                  </span>
+                  <MaterialIcon name="person" />
+                </button>
+                {account && (
+                  <div
+                    className="drawer-commands"
+                    onClick={(event) => {
+                      if (
+                        menuOpen &&
+                        event.currentTarget.contains(event.target as Node) &&
+                        (event.target as Element).closest('button')
+                      )
+                        dismiss();
+                    }}
+                  >
+                    {account.actions}
+                  </div>
+                )}
+              </div>
+            </aside>
+            {menuOpen && (
+              <div className="navigation-backdrop" aria-hidden="true" onClick={dismiss} />
+            )}
+            <div className="premium-content">
+              <section className="page-context" aria-labelledby="workspace-page-title">
+                <div>
+                  <h1 id="workspace-page-title">{meta.title}</h1>
+                  {view !== 'home' && <p>{meta.description}</p>}
+                </div>
+                <span className="local-status">
+                  <i />
+                  {getAccountEmail() ? 'Dữ liệu tài khoản' : 'Dữ liệu trên thiết bị'}
                 </span>
-                <MaterialIcon name="person" />
-              </button>
+              </section>
+              <main className="workspace-main" id="main-workspace">
+                {children}
+              </main>
             </div>
-          </aside>
-          {menuOpen && (
-            <button
-              type="button"
-              className="navigation-backdrop"
-              aria-label="Đóng điều hướng"
-              onClick={() => {
-                setMenuOpen(false);
-                menuButtonRef.current?.focus();
-              }}
-            />
-          )}
-          <div className="premium-content">
-            <header className="mobile-topbar">
-              <button
-                ref={menuButtonRef}
-                type="button"
-                className="icon-button"
-                aria-label="Mở điều hướng"
-                aria-controls="workspace-navigation"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen(true)}
-              >
-                <MaterialIcon name="menu" />
-              </button>
-              <div>
-                <strong>WorkoutSmart</strong>
-              </div>
-              <button
-                type="button"
-                className={`icon-button mobile-ai-button ${assistantOpen ? 'active' : ''}`}
-                aria-label="Mở AI"
-                aria-expanded={assistantOpen}
-                onClick={onToggleAssistant}
-              >
-                <MaterialIcon name="auto_awesome" />
-              </button>
-            </header>
-            <section className="page-context" aria-labelledby="workspace-page-title">
-              <div>
-                <h1 id="workspace-page-title">{meta.title}</h1>
-                {view !== 'home' && <p>{meta.description}</p>}
-              </div>
-              <span className="local-status">
-                <i />
-                {isNativePersistence() ? 'Dữ liệu trên thiết bị' : 'Dữ liệu tài khoản'}
-              </span>
-            </section>
-            <main className="workspace-main">{children}</main>
-          </div>
-        </>
-      )}
-      {assistant}
-    </div>
+          </>
+        )}
+        {assistant}
+      </div>
+    </>
   );
 }

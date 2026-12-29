@@ -3,6 +3,8 @@ import { createCustomExercise, initialSchedule } from '../../domain/schedule';
 import { buildRequest, scopeNames } from './coachContext';
 import { commitEdit, readReply } from './coachEdit';
 
+const savedFetch = global.fetch;
+afterEach(()=>{global.fetch=savedFetch;});
 const profile = {
   displayName: 'Local only',
   age: 31,
@@ -95,15 +97,16 @@ test('rejects the entire plan for missing groups, an unknown or repeated exercis
   expect((await parse({ op: 'batch', changes: [batch] })).edit).toBeUndefined();
 });
 test('one batch writes profile, history, weekly schedule and nutrition through one atomic account request', async () => {
-  const write = jest.fn(async () => {});
-  attachAccount({ email: 'demo', version: 1, documents: {} }, write);
+  const write = jest.fn().mockResolvedValue({ok:true,json:async()=>({version:2})});
+  global.fetch=write;
+  attachAccount({ email: 'demo', version: 1, documents: {} });
   const { edit } = await parse(batch);
   const callbacks = actions();
   expect(write).not.toHaveBeenCalled();
   await commitEdit(edit!, base, callbacks);
   expect(write).toHaveBeenCalledTimes(1);
   expect(
-    Object.keys((write.mock.calls as unknown as [Record<string, string>][])[0][0]),
+    Object.keys(JSON.parse(write.mock.calls[0][1].body).changes),
   ).toHaveLength(4);
   expect(callbacks.profileSaved).toHaveBeenCalledWith(expect.objectContaining({ weightKg: 69 }));
   expect(callbacks.scheduleSaved).toHaveBeenCalledTimes(1);
@@ -114,7 +117,8 @@ test('failed or stale writes never publish partially updated UI', async () => {
   const write = jest.fn(async () => {
     throw Error('conflict');
   });
-  attachAccount({ email: 'demo', version: 1, documents: {} }, write);
+  global.fetch=write;
+  attachAccount({ email: 'demo', version: 1, documents: {} });
   const { edit } = await parse(batch);
   const callbacks = actions();
   await expect(

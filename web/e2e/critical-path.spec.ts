@@ -17,6 +17,7 @@ test('onboarding, schedule mutation, reload persistence, and accessibility', asy
   await expect(page.getByRole('heading', { name: 'Danh sách bài tập' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Kho bài tập' }).click();
+  await page.getByText('Tạo bài tập tùy chỉnh',{exact:true}).click();
   await page.getByLabel('Tên bài tập').fill('Chống đẩy');
   await page.getByRole('textbox', { name: 'Nhóm cơ', exact: true }).fill('Ngực');
   await page.getByRole('textbox', { name: 'Dụng cụ', exact: true }).fill('Cơ thể');
